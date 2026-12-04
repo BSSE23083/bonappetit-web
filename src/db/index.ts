@@ -1,7 +1,7 @@
 import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
 import path from "node:path";
 import * as schema from "./schema";
-import { seedIfEmpty } from "./seed";
+import { seedIfEmpty, upgradeCatalog } from "./seed";
 
 export type DB = PostgresJsDatabase<typeof schema>;
 
@@ -34,12 +34,38 @@ async function create(): Promise<DB> {
   // During `next build` many workers run at once, so each gets a throwaway in-memory copy.
   const building = process.env.NEXT_PHASE === "phase-production-build";
   const dir = building ? undefined : process.env.PGLITE_DIR || path.join(process.cwd(), ".data", "pglite");
-  if (dir) (await import("node:fs")).mkdirSync(dir, { recursive: true });
-  const client = new PGlite(dir);
-  const db = drizzle(client, { schema });
-  await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
-  await seedIfEmpty(db);
-  return db as unknown as DB;
+
+  let client: InstanceType<typeof PGlite> | undefined;
+  const open = async () => {
+    if (dir) (await import("node:fs")).mkdirSync(dir, { recursive: true });
+    client = new PGlite(dir);
+    await client.waitReady;
+    const db = drizzle(client, { schema });
+    await migrate(db, { migrationsFolder: path.join(process.cwd(), "drizzle") });
+    await seedIfEmpty(db);
+    await upgradeCatalog(db);
+    return db as unknown as DB;
+  };
+
+  try {
+    return await open();
+  } catch (e) {
+    if (!dir) throw e;
+    // The local database files are damaged (usually the dev server was killed mid-write).
+    // Keep the old files for reference and start a fresh local database.
+    const fs = await import("node:fs");
+    await client?.close().catch(() => {});
+    const backup = `${dir}-broken-${Date.now()}`;
+    try {
+      fs.renameSync(dir, backup);
+    } catch {
+      // Windows can keep the damaged files locked until the process exits.
+      fs.cpSync(dir, backup, { recursive: true });
+      fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+    }
+    console.warn(`\n⚠ Local database could not be opened, so a fresh one was created.\n  Old files moved to ${backup}\n  Reason: ${(e as Error).message}\n`);
+    return open();
+  }
 }
 
 export function getDb(): Promise<DB> {

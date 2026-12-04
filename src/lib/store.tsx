@@ -2,7 +2,7 @@
 
 import { createContext, useContext } from "react";
 import type { Flavour, ShopSettings } from "./data";
-import { pickFlavours, prettyTime, whatsappHref } from "./data";
+import { pickFlavours, whatsappHref } from "./data";
 
 type Store = { settings: ShopSettings; flavours: Flavour[] };
 const Ctx = createContext<Store | null>(null);
@@ -17,7 +17,6 @@ export function useStore() {
   if (!s) throw new Error("useStore must be used inside StoreProvider");
   return {
     ...s,
-    cutoff: prettyTime(s.settings.orderCutoff),
     flavoursFor: (ids: string[]) => pickFlavours(s.flavours, ids),
     wa: (text?: string) => whatsappHref(s.settings.whatsappNumber, text),
   };

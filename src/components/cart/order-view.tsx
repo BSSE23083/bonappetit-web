@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { motion } from "motion/react";
 import { Banknote, Calendar, Check, Info, MapPin, MessageCircle, Phone, X } from "lucide-react";
+import { WhatsAppIcon } from "@/components/icons";
 import clsx from "clsx";
 import { ProductImage } from "@/components/product-card";
 import { Reveal, SplitHeading } from "@/components/motion";
@@ -31,6 +32,8 @@ export type PublicOrder = {
   delivery: number;
   total: number;
   fresh: boolean;
+  /** pre-filled WhatsApp message with the order details */
+  waText: string;
 };
 
 export function OrderView({ order }: { order: PublicOrder }) {
@@ -40,7 +43,7 @@ export function OrderView({ order }: { order: PublicOrder }) {
   const fresh = order.fresh && order.status === "Placed";
   const headline = cancelled
     ? "This order was cancelled"
-    : ["Order placed", "Order confirmed", "Your cake is in the oven", "Ready and packed", "On its way", "Delivered. Enjoy!"][stage];
+    : ["Order placed", "Order confirmed", "Your cake is in the oven", "Ready for pickup", "Picked up. Enjoy!"][stage];
 
   return (
     <>
@@ -60,16 +63,28 @@ export function OrderView({ order }: { order: PublicOrder }) {
             <Reveal delay={0.3}>
               <p className="mt-3 text-[16px] text-forest-100 md:text-[18px]">
                 {fresh
-                  ? "Your order is placed. We’ll confirm it shortly and start baking. Save your order code to track it."
+                  ? "We’ve sent your order to the bakery. Send it on WhatsApp too, to add extra details or ask us anything."
                   : cancelled
                     ? "Message us if you have any questions."
-                    : `${order.method === "delivery" ? "Arriving" : "Ready for pickup"} ${prettyDate(order.date)}, ${order.slot}`}
+                    : `Pickup ${prettyDate(order.date)}, ${order.slot}`}
               </p>
             </Reveal>
           </div>
-          <Reveal delay={0.4} className="flex gap-2.5">
+          <Reveal delay={0.4} className="flex flex-wrap gap-2.5">
+            {!cancelled && (
+              <motion.a
+                href={wa(order.waText)}
+                target="_blank"
+                rel="noopener"
+                whileHover={{ scale: 1.03 }}
+                whileTap={{ scale: 0.96 }}
+                className="btn-shine inline-flex h-12 items-center gap-2 rounded-full bg-[#25D366] px-5 text-[15px] font-bold text-forest-900 shadow-[0_8px_24px_-10px_rgba(37,211,102,0.8)]"
+              >
+                <WhatsAppIcon className="size-[18px]" /> Send order on WhatsApp
+              </motion.a>
+            )}
             <a href={wa(`Hi! About my order #${order.code}`)} className="inline-flex h-12 items-center gap-2 rounded-full border-[1.5px] border-cream-100 px-5 text-[15px] font-semibold transition-colors hover:bg-cream-50 hover:text-forest-900">
-              <MessageCircle className="size-[18px]" /> WhatsApp us
+              <MessageCircle className="size-[18px]" /> Ask a question
             </a>
             {settings.phone && (
               <a href={`tel:${settings.phone}`} className="inline-flex h-12 items-center gap-2 rounded-full border-[1.5px] border-cream-100 px-5 text-[15px] font-semibold transition-colors hover:bg-cream-50 hover:text-forest-900">
@@ -97,8 +112,7 @@ export function OrderView({ order }: { order: PublicOrder }) {
                     `Placed ${prettyDateTime(order.createdAt)}`,
                     "The baker checks your order",
                     "Fresh out of our oven",
-                    "Packed in our green box",
-                    order.method === "delivery" ? "On the way to you" : "Come by at your time slot",
+                    "Packed in our green box. Come by at your time slot",
                     "",
                   ][i];
                   return (
@@ -145,9 +159,13 @@ export function OrderView({ order }: { order: PublicOrder }) {
               <ul className="mt-4 space-y-3 text-[15px]">
                 <li className="flex gap-3"><Calendar className="size-5 shrink-0 text-forest-800" /> {prettyDate(order.date)} · {order.slot}</li>
                 {order.address && <li className="flex gap-3"><MapPin className="size-5 shrink-0 text-forest-800" /> {order.address}</li>}
-                {order.method === "pickup" && settings.pickupAddress && <li className="flex gap-3"><MapPin className="size-5 shrink-0 text-forest-800" /> {settings.pickupAddress}</li>}
+                {order.method === "pickup" && (
+                  <li className="flex gap-3">
+                    <MapPin className="size-5 shrink-0 text-forest-800" /> {settings.pickupAddress || "We’ll share the pickup address on WhatsApp"}
+                  </li>
+                )}
                 <li className="flex gap-3">
-                  <Banknote className="size-5 shrink-0 text-forest-800" /> {rs(order.total)} · {order.payment === "cod" ? (order.method === "delivery" ? "Cash on delivery" : "Pay at pickup") : "Bank transfer"}
+                  <Banknote className="size-5 shrink-0 text-forest-800" /> {rs(order.total)} · {order.payment === "cod" ? (order.method === "delivery" ? "Cash on delivery" : "Cash at pickup") : "Bank transfer"}
                   {order.paid && <span className="sticker rounded-full bg-success-bg px-2 py-0.5 text-[10px] text-success">Paid</span>}
                 </li>
               </ul>
@@ -171,7 +189,7 @@ export function OrderView({ order }: { order: PublicOrder }) {
                     <span className="relative size-14 shrink-0 overflow-hidden rounded-xl"><ProductImage image={l.image} alt="" sizes="56px" /></span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[15px] font-semibold">{l.name}{l.qty > 1 ? ` ×${l.qty}` : ""}</span>
-                      <span className="block truncate text-[13px] text-ink-2">{[l.sizeLabel, l.flavour, l.eggless ? "Eggless" : ""].filter(Boolean).join(" · ")}</span>
+                      <span className="block truncate text-[13px] text-ink-2">{[l.sizeLabel, l.flavour].filter(Boolean).join(" · ")}</span>
                       {l.message && <span className="block truncate text-[13px] text-berry-600">“{l.message}”</span>}
                     </span>
                     <span className="text-[14px] font-semibold">{rs(l.unitPrice * l.qty)}</span>

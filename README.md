@@ -3,8 +3,8 @@
 Customer website + baker panel (admin) + database for Bon Appétit.
 Built with Next.js 16, Tailwind CSS 4, Motion, Drizzle ORM and Postgres.
 
-- **Customer site:** browse cakes (priced by size in lb, flavour as an option) and brownies, cart, checkout with real delivery dates and time slots, order tracking, custom-cake requests with reference photos, and quote accept/decline.
-- **Baker panel (`/admin`):** dashboard, orders (status flow, paid, WhatsApp, print ticket), custom requests and a quote builder, products (photos, sizes, flavours, eggless, sold-out sizes), flavours, availability calendar (daily cake limits, closed days), and shop settings.
+- **Customer site:** shop cakes by occasion (priced by size in lb, flavour as an option) and brownies, cart, pickup-only checkout (from tomorrow) with Pakistani mobile validation, a "send order on WhatsApp" link, order tracking, custom-cake requests with reference photos and size-aware budgets, and quote accept/decline.
+- **Baker panel (`/admin`):** dashboard, orders (status flow, paid, WhatsApp, print ticket), custom requests and a quote builder, products (photos, sizes, flavours, occasions, sold-out sizes), flavours (Classic, Seasonal, Signature), availability calendar (daily cake limits, closed days), and shop settings. New orders are emailed and sent to WhatsApp (see DEPLOY.md, step 5).
 
 ## Run it on your laptop
 

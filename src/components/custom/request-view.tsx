@@ -20,7 +20,6 @@ export type PublicRequest = {
   size: string;
   tiers: string;
   flavour: string;
-  eggless: boolean;
   date: string;
   message: string;
   notes: string;
@@ -55,7 +54,7 @@ export function RequestView({ r }: { r: PublicRequest }) {
   const advance = r.quote ? Math.round((r.quote.total * r.quote.advancePercent) / 100) : 0;
   const title =
     r.status === "Quote pending"
-      ? "We’re preparing your quote"
+      ? "Our team will contact you soon"
       : r.status === "Quote sent"
         ? "Your quote is ready"
         : r.status === "Accepted"
@@ -92,8 +91,8 @@ export function RequestView({ r }: { r: PublicRequest }) {
                     </li>
                   ))}
                   <li className="flex justify-between gap-4 py-2.5">
-                    <span className="text-ink-2">Delivery</span>
-                    <span className="font-semibold">{r.quote.delivery ? rs(r.quote.delivery) : "Free"}</span>
+                    <span className="text-ink-2">Pickup</span>
+                    <span className="font-semibold">Free</span>
                   </li>
                 </ul>
                 <div className="mt-2 rounded-2xl bg-forest-50 p-4 text-[15px]">
@@ -102,7 +101,7 @@ export function RequestView({ r }: { r: PublicRequest }) {
                     <span>{rs(advance)}</span>
                   </div>
                   <div className="mt-1 flex justify-between text-ink-2">
-                    <span>Pay on delivery</span>
+                    <span>Pay at pickup</span>
                     <span>{rs(r.quote.total - advance)}</span>
                   </div>
                 </div>
@@ -139,7 +138,7 @@ export function RequestView({ r }: { r: PublicRequest }) {
                 <motion.div animate={{ rotate: [0, 8, -8, 0] }} transition={{ repeat: Infinity, duration: 2.5, repeatDelay: 1 }} className="grid size-14 place-items-center rounded-full bg-warning-bg">
                   <Clock className="size-7 text-warning" />
                 </motion.div>
-                <p className="mt-4 text-[17px] font-semibold">Quote coming within {settings.quoteHours} hours</p>
+                <p className="mt-4 text-[17px] font-semibold">Our team will contact you within {settings.quoteHours} hours</p>
                 <p className="mt-1 text-[15px] text-ink-2">We’ll message you on WhatsApp too. You can come back to this page any time.</p>
               </div>
             </Reveal>
@@ -164,7 +163,7 @@ export function RequestView({ r }: { r: PublicRequest }) {
               {[
                 ["Occasion", r.occasion],
                 ["Size", `${r.size} · ${r.tiers}`],
-                ["Flavour", `${r.flavour}${r.eggless ? " · eggless" : ""}`],
+                ["Flavour", r.flavour],
                 ["Date", prettyDate(r.date)],
                 ["Message", r.message || "—"],
               ].map(([k, v]) => (

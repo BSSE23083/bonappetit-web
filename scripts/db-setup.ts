@@ -6,7 +6,7 @@
  */
 import path from "node:path";
 import * as schema from "../src/db/schema";
-import { seedIfEmpty } from "../src/db/seed";
+import { seedIfEmpty, upgradeCatalog } from "../src/db/seed";
 
 async function main() {
   const url = process.env.DATABASE_URL;
@@ -21,6 +21,7 @@ async function main() {
     await migrate(db, { migrationsFolder });
     const seeded = await seedIfEmpty(db);
     console.log(seeded ? "› Inserted starter products, flavours and settings" : "› Database already has data, skipped seeding");
+    if (await upgradeCatalog(db)) console.log("› Upgraded products, flavours and settings to the latest catalogue");
     await client.end();
   } else {
     const { PGlite } = await import("@electric-sql/pglite");
@@ -34,6 +35,7 @@ async function main() {
     await migrate(db, { migrationsFolder });
     const seeded = await seedIfEmpty(db);
     console.log(seeded ? "› Inserted starter data" : "› Local database already set up");
+    if (await upgradeCatalog(db)) console.log("› Upgraded products, flavours and settings to the latest catalogue");
     await client.close();
   }
   console.log("✓ Done");

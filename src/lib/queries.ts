@@ -22,7 +22,7 @@ export function toProduct(r: ProductRow): Product {
     description: r.description,
     sizes: r.sizes,
     flavourIds: r.flavourIds,
-    eggless: r.egglessPrice == null ? undefined : { available: true, price: r.egglessPrice },
+    occasions: r.occasions ?? [],
     messageOnCake: r.messageOnCake,
     mixUpTo: r.mixUpTo ?? undefined,
     active: r.active,
@@ -30,7 +30,7 @@ export function toProduct(r: ProductRow): Product {
 }
 
 export function toFlavour(r: FlavourRow): Flavour {
-  return { id: r.id, name: r.name, note: r.note, surcharge: r.surcharge, swatch: r.swatch, kind: r.kind, active: r.active };
+  return { id: r.id, name: r.name, note: r.note, surcharge: r.surcharge, swatch: r.swatch, tag: r.tag ?? "", kind: r.kind, active: r.active };
 }
 
 export async function getProducts(category?: Category): Promise<Product[]> {

@@ -41,6 +41,10 @@ Total time is about 20 minutes. Do the steps in order: the database has to exist
 | `AUTH_SECRET` | a random 64-character string (see below) |
 | `NEXT_PUBLIC_SITE_URL` | `https://your-domain.com` (or the `*.vercel.app` URL for now) |
 | `NEXT_PUBLIC_TIMEZONE` | `Asia/Karachi` (optional, this is the default) |
+| `RESEND_API_KEY` | optional, for new-order emails (step 5) |
+| `ORDER_EMAIL_TO` | optional, the inbox that gets new-order emails |
+| `CALLMEBOT_API_KEY` | optional, for new-order WhatsApp messages (step 5) |
+| `CALLMEBOT_PHONE` | optional, `923227776944` |
 
 To generate `AUTH_SECRET`, run:
 ```bash
@@ -57,24 +61,45 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 Without this step the site still works, but uploading product photos or custom-cake reference photos shows an error.
 
-## 5. First login and shop setup
+## 5. New-order alerts (email + WhatsApp)
+
+Every new order and custom-cake request is sent to the bakery straight away. Each channel is optional and skipped if its key is missing. A failed alert never blocks the customer's order.
+
+**WhatsApp (CallMeBot, free)**
+1. On the bakery phone (+92 322 7776944), add the CallMeBot number shown on **callmebot.com → WhatsApp** to your contacts.
+2. Send it the message `I allow callmebot to send me messages`. You'll get an API key back.
+3. In Vercel add `CALLMEBOT_API_KEY` = that key and `CALLMEBOT_PHONE` = `923227776944`, then redeploy.
+
+**Email (Resend, free tier)**
+1. Sign up at **resend.com** and create an API key.
+2. In Vercel add `RESEND_API_KEY` and `ORDER_EMAIL_TO` (your inbox), then redeploy.
+3. Until you verify your own domain in Resend, emails come from `onboarding@resend.dev` and can only go to the address you signed up with. After verifying a domain, set `ORDER_EMAIL_FROM`, e.g. `Bon Appétit <orders@yourdomain.com>`.
+
+Customers also get a green **Send order on WhatsApp** button after ordering. It opens WhatsApp with their order already typed out, so they can add details or ask questions.
+
+## 6. First login and shop setup
 
 1. Open `https://your-site/admin` and log in with `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 2. Go to **Settings** and fill in:
-   - **WhatsApp number**: digits with country code, e.g. `923001234567`. This powers every WhatsApp button and the mascot.
+   - **WhatsApp number**: digits with country code, e.g. `923227776944`. This powers every WhatsApp button, the mascot and the order alerts.
+   - **Order alert email**: where new orders are emailed (if `ORDER_EMAIL_TO` isn't set)
    - **Phone**, **Instagram**, **Opening hours**, **Pickup address**
    - **Bank transfer details**: shown to customers who pick bank transfer
-   - Delivery fee, free-delivery threshold, order cut-off, daily cake limit, time slots, custom-cake notice and advance %
+   - Order notice (1 day = pickup from tomorrow), daily cake limit, pickup time slots, custom-cake notice and advance %
 3. Go to **Products**: replace the starter photos and prices with your real ones, and delete or hide anything you don't sell.
-4. Go to **Flavours**: adjust names, notes and surcharges.
+4. Go to **Flavours**: adjust names, notes, surcharges and the group (Classic, Seasonal, Signature).
 5. Place one test order from your phone, then cancel it in the panel.
 
-## 6. Custom domain (optional)
+## 7. Custom domain (optional)
 
 Go to **Vercel → Project → Settings → Domains**, add `yourdomain.com`, and follow the DNS instructions from your registrar.
 Then update `NEXT_PUBLIC_SITE_URL` and redeploy.
 
 ---
+
+## Catalogue updates
+
+Databases created before the v2 catalogue (21 named cakes, walnut & cranberry brownies, occasions, pickup only) are upgraded automatically the first time the app or `npm run db:setup` connects. The upgrade replaces products and flavours once, keeps orders and requests, and maps old delivery statuses to *Ready* / *Picked up*. It is recorded in the settings, so it never runs twice.
 
 ## Changing the database later
 
@@ -90,8 +115,9 @@ For your own copies, run `pg_dump "$DATABASE_URL" > backup.sql` now and then.
 
 ## Good to know / current limits
 
-- **Payments:** cash on delivery and bank transfer only. The baker marks orders *Paid* manually. No card gateway yet. JazzCash, Easypaisa or Safepay could be added later.
-- **Customer notifications:** there is no SMS or email sending. The panel has one-tap **WhatsApp** buttons with the message pre-written (order status, quote link). Customers track their order at `/order/BA-XXXXX`, or under *Track order* with the code plus the last 4 digits of their phone.
+- **Pickup only:** there is no delivery. Orders need at least one day, so the earliest pickup is tomorrow.
+- **Payments:** cash at pickup and bank transfer only. The baker marks orders *Paid* manually. No card gateway yet. JazzCash, Easypaisa or Safepay could be added later.
+- **Customer notifications:** customers are not emailed or texted automatically. The panel has one-tap **WhatsApp** buttons with the message pre-written (order status, quote link). The bakery itself gets automatic alerts (step 5). Customers track their order at `/order/BA-XXXXX`, or under *Track order* with the code plus the last 4 digits of their phone.
 - **Customer accounts:** there are no passwords. A customer's orders and requests are remembered on their device. On a new device they can look an order up by code plus phone.
 - **Phone numbers** assume Pakistan (+92).
 - **One admin login**, set via environment variables. To change the password, update `ADMIN_PASSWORD` in Vercel and redeploy.

@@ -8,6 +8,7 @@ import { Footer } from "@/components/footer";
 import { getDb, schema } from "@/db";
 import { normalizeCode } from "@/lib/codes";
 import { msSince } from "@/lib/dates";
+import { orderCustomerText } from "@/lib/order-message";
 
 export const metadata: Metadata = { title: "Your order", robots: { index: false } };
 
@@ -32,6 +33,7 @@ async function Content({ code }: { code: string }) {
     delivery: o.delivery,
     total: o.total,
     fresh: msSince(o.createdAt) < 15 * 60 * 1000,
+    waText: orderCustomerText({ ...o, customerName: o.customerName }),
   };
   return <OrderView order={order} />;
 }

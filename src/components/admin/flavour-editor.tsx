@@ -28,10 +28,11 @@ function Row({ kind, flavour, sort, onDone }: { kind: "cake" | "brownie"; flavou
   const [note, setNote] = useState(flavour?.note ?? "");
   const [surcharge, setSurcharge] = useState(String(flavour?.surcharge ?? 0));
   const [swatch, setSwatch] = useState(flavour?.swatch ?? "#EADBBE");
+  const [tag, setTag] = useState(flavour?.tag ?? "");
   const [active, setActive] = useState(flavour?.active !== false);
   const [msg, setMsg] = useState("");
   const [pending, start] = useTransition();
-  const dirty = !flavour || name !== flavour.name || note !== flavour.note || Number(surcharge) !== flavour.surcharge || swatch !== flavour.swatch || active !== (flavour.active !== false);
+  const dirty = !flavour || name !== flavour.name || note !== flavour.note || Number(surcharge) !== flavour.surcharge || swatch !== flavour.swatch || tag !== (flavour.tag ?? "") || active !== (flavour.active !== false);
 
   const save = (nextActive = active) =>
     start(async () => {
@@ -41,6 +42,7 @@ function Row({ kind, flavour, sort, onDone }: { kind: "cake" | "brownie"; flavou
       fd.set("note", note);
       fd.set("surcharge", surcharge);
       fd.set("swatch", swatch);
+      fd.set("tag", tag);
       fd.set("kind", kind);
       fd.set("active", String(nextActive));
       fd.set("sort", String(sort ?? 99));
@@ -68,6 +70,13 @@ function Row({ kind, flavour, sort, onDone }: { kind: "cake" | "brownie"; flavou
       </div>
       <div className="mt-2 flex items-center gap-2">
         <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Short note, e.g. Most loved" className={`${inputCls} flex-1`} />
+        {kind === "cake" && (
+          <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Group" className={`${inputCls} w-[120px]`}>
+            <option value="">Classic</option>
+            <option value="Seasonal">Seasonal</option>
+            <option value="Signature">Signature</option>
+          </select>
+        )}
         <span className="relative w-[110px]">
           <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[12px] text-ink-3">+Rs</span>
           <input value={surcharge} inputMode="numeric" onChange={(e) => setSurcharge(e.target.value.replace(/\D/g, ""))} aria-label="Extra charge" className={`${inputCls} pl-10 text-right`} />

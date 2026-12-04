@@ -22,7 +22,7 @@ async function Dashboard() {
   const max = Math.max(1, ...d.week.map((w) => w.total));
   const attention = [
     d.newCount && { href: "/admin/orders?status=Placed", icon: AlertCircle, tone: "warning", a: `${d.newCount} new order${d.newCount === 1 ? "" : "s"} to confirm`, b: "Customers are waiting for confirmation" },
-    d.pendingRequests && { href: "/admin/requests?status=Quote%20pending", icon: Sparkles, tone: "warning", a: `${d.pendingRequests} custom request${d.pendingRequests === 1 ? "" : "s"} need a quote`, b: `Reply within ${d.settings.quoteHours} hours` },
+    d.pendingRequests && { href: "/admin/requests?status=Quote%20pending", icon: Sparkles, tone: "warning", a: `${d.pendingRequests} custom request${d.pendingRequests === 1 ? "" : "s"} need a quote`, b: `Contact them within ${d.settings.quoteHours} hours` },
     ...d.expiringQuotes.map((r) => ({ href: `/admin/requests/${r.code}`, icon: Clock, tone: "danger", a: `Quote ${r.code} expires soon`, b: "Follow up with the customer on WhatsApp" })),
     d.bankToVerify && { href: "/admin/orders", icon: Banknote, tone: "info", a: `${d.bankToVerify} bank transfer${d.bankToVerify === 1 ? "" : "s"} to verify`, b: "Mark them paid once received" },
   ].filter(Boolean) as { href: string; icon: typeof Clock; tone: string; a: string; b: string }[];
@@ -85,7 +85,7 @@ async function Dashboard() {
         </Card>
       </div>
 
-      <Card className="mt-4" title="Today’s bake & delivery plan" action={<Link href="/admin/orders?scope=today" className="text-[14px] font-semibold text-forest-800">All today</Link>}>
+      <Card className="mt-4" title="Today’s bake & pickup plan" action={<Link href="/admin/orders?scope=today" className="text-[14px] font-semibold text-forest-800">All today</Link>}>
         {d.todayOrders.length === 0 ? (
           <p className="text-[15px] text-ink-2">No orders due today.</p>
         ) : (

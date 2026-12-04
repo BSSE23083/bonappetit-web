@@ -1,25 +1,25 @@
 import type { Metadata } from "next";
-import { Clock, MapPin, MessageCircle, Phone, Truck, RotateCcw } from "lucide-react";
+import { Clock, MapPin, MessageCircle, Phone, Store, RotateCcw } from "lucide-react";
 import { Footer } from "@/components/footer";
 import { InstagramIcon } from "@/components/icons";
 import { Reveal, SplitHeading } from "@/components/motion";
 import { getSettings } from "@/lib/queries";
-import { prettyTime, rs, whatsappHref } from "@/lib/data";
+import { whatsappHref } from "@/lib/data";
 
-export const metadata: Metadata = { title: "Delivery, pickup & contact" };
+export const metadata: Metadata = { title: "Pickup & contact" };
 
 export default async function ContactPage() {
   const s = await getSettings();
   const cards = [
-    { icon: Truck, t: "Delivery", b: `Across the city for ${rs(s.deliveryFee)}, free on orders over ${rs(s.freeDeliveryOver)}. Choose a 2-hour window at checkout. Cakes travel chilled in our green box.` },
-    { icon: Clock, t: "Order times", b: `Order by ${prettyTime(s.orderCutoff)} for next-day delivery. Custom cakes need ${s.customNoticeDays} days’ notice and start at ${s.customMinLb} lb.` },
-    { icon: MapPin, t: "Pickup", b: s.pickupAddress ? `From our kitchen: ${s.pickupAddress}. Pick a time slot at checkout.` : "Pickup is by appointment. Choose “Pickup” at checkout and we’ll confirm the address." },
-    { icon: RotateCcw, t: "Changes & refunds", b: "Free cancellation up to 24 hours before delivery. Custom-cake advances are refundable until baking starts. Message us for any change." },
+    { icon: Store, t: "Pickup only", b: "We don’t deliver at the moment. Every order is collected from our kitchen in a 2-hour slot you choose at checkout. Cakes are packed chilled in our green box." },
+    { icon: Clock, t: "Order times", b: `Orders need at least a day, so the earliest pickup is tomorrow. Custom cakes need ${s.customNoticeDays} days’ notice and start at ${s.customMinLb} lb.` },
+    { icon: MapPin, t: "Where to collect", b: s.pickupAddress ? `From our kitchen: ${s.pickupAddress}.` : "We’ll share the exact pickup address on WhatsApp when we confirm your order." },
+    { icon: RotateCcw, t: "Changes & refunds", b: "Free cancellation up to 24 hours before pickup. Custom-cake advances are refundable until baking starts. Message us for any change." },
   ];
   return (
     <>
       <section className="mx-auto max-w-[1000px] px-5 pb-16 pt-10 md:px-6 md:pt-14">
-        <SplitHeading as="h1" immediate text="Delivery, pickup & contact" className="display-lg text-[40px] text-forest-900 md:text-[56px]" />
+        <SplitHeading as="h1" immediate text="Pickup & contact" className="display-lg text-[40px] text-forest-900 md:text-[56px]" />
         <Reveal delay={0.15}>
           <p className="mt-3 text-[17px] text-ink-2">{s.hours}</p>
         </Reveal>

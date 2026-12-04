@@ -1,6 +1,6 @@
 /**
  * Date helpers that always use the bakery's timezone, so "today" and the
- * order cut-off are the same on the server (often UTC) and in the browser.
+ * the earliest pickup day are the same on the server (often UTC) and in the browser.
  * Set NEXT_PUBLIC_TIMEZONE in your environment (default Asia/Karachi).
  */
 export const TIMEZONE = process.env.NEXT_PUBLIC_TIMEZONE || "Asia/Karachi";
@@ -31,12 +31,9 @@ export function addDays(iso: string, n: number) {
   return dt.toISOString().slice(0, 10);
 }
 
-/** Earliest date a regular order can be delivered: tomorrow, or the day after if past the cut-off. */
-export function earliestOrderDate(cutoff: string, now = new Date()) {
-  const p = parts(now);
-  const [ch, cm] = cutoff.split(":").map(Number);
-  const past = p.hour > ch || (p.hour === ch && p.minute >= (cm || 0));
-  return addDays(p.date, past ? 2 : 1);
+/** Earliest pickup date for a regular order: tomorrow (or later if the shop sets more notice). */
+export function earliestOrderDate(noticeDays = 1, now = new Date()) {
+  return addDays(todayISO(now), Math.max(1, noticeDays || 1));
 }
 
 export function earliestCustomDate(noticeDays: number, now = new Date()) {

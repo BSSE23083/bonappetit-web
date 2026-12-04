@@ -58,7 +58,7 @@ function CartButton({ compact = false }: { compact?: boolean }) {
 
 export function Header() {
   const pathname = usePathname();
-  const { settings, cutoff } = useStore();
+  const { settings } = useStore();
   const { scrollY } = useScroll();
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -90,7 +90,7 @@ export function Header() {
               <p className="flex h-9 items-center justify-center gap-2 px-4 text-center text-[12px] font-medium text-forest-900">
                 <Clock className="size-3.5 shrink-0" />
                 <span className="truncate">
-                  {settings.takingOrders ? `Order by ${cutoff} for next-day delivery` : "We’re taking a short break · new orders reopen soon"}
+                  {settings.takingOrders ? "Pickup only · order today, collect from tomorrow" : "We’re taking a short break · new orders reopen soon"}
                   <span className="hidden sm:inline"> · Custom cakes need {settings.customNoticeDays} days’ notice</span>
                 </span>
               </p>
@@ -170,7 +170,7 @@ export function Header() {
 }
 
 function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () => void; pathname: string }) {
-  const { settings, cutoff, wa } = useStore();
+  const { settings, wa } = useStore();
   const links = [
     { href: "/", label: "Home", icon: Home },
     { href: "/cakes", label: "Cakes", icon: Cake },
@@ -211,7 +211,7 @@ function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () =>
                 </motion.button>
               </div>
               <span className="sticker mt-4 inline-flex items-center gap-1.5 rounded-full bg-rose-300 px-3 py-1.5 text-forest-900">
-                <Clock className="size-3.5" /> Order by {cutoff} for tomorrow
+                <Clock className="size-3.5" /> Ready for pickup from tomorrow
               </span>
             </div>
             <Scallop />
@@ -246,7 +246,7 @@ function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () =>
               <a href={wa()} className="flex h-11 items-center gap-2">
                 <MessageCircle className="size-4" /> Contact on WhatsApp
               </a>
-              <Link href="/contact" onClick={onClose} className="flex h-11 items-center">Delivery, pickup & contact</Link>
+              <Link href="/contact" onClick={onClose} className="flex h-11 items-center">Pickup & contact</Link>
             </div>
             <div className="mt-auto px-6 pb-8">
               <p className="sticker text-ink-3">Order hours</p>

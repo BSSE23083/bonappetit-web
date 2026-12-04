@@ -23,9 +23,8 @@ const STATUS_MSG: Record<string, string> = {
   Placed: "we’ve received your order",
   Confirmed: "your order is confirmed",
   Baking: "your order is being baked right now",
-  Ready: "your order is ready",
-  "Out for delivery": "your order is on its way",
-  Delivered: "your order has been delivered. Enjoy!",
+  Ready: "your order is ready for pickup",
+  "Picked up": "thank you for picking up your order. Enjoy!",
   Cancelled: "your order has been cancelled",
 };
 
@@ -62,7 +61,7 @@ async function OrderDetail({ code }: { code: string }) {
                       <p className="font-semibold">{l.name}{l.qty > 1 ? ` ×${l.qty}` : ""}</p>
                       <p className="font-semibold">{rs(l.unitPrice * l.qty)}</p>
                     </div>
-                    <p className="text-[14px] text-ink-2">{[l.sizeLabel, l.flavour, l.eggless ? "EGGLESS" : ""].filter(Boolean).join(" · ")}</p>
+                    <p className="text-[14px] text-ink-2">{[l.sizeLabel, l.flavour].filter(Boolean).join(" · ")}</p>
                     {l.message && <p className="mt-1.5 inline-block rounded-lg bg-rose-100 px-2.5 py-1 text-[15px] font-semibold text-berry-600">“{l.message}”</p>}
                   </div>
                 </li>
@@ -73,7 +72,7 @@ async function OrderDetail({ code }: { code: string }) {
               <div className="flex justify-between"><dt className="text-ink-2">Subtotal</dt><dd>{rs(o.subtotal)}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-2">{o.method === "delivery" ? "Delivery" : "Pickup"}</dt><dd>{o.delivery ? rs(o.delivery) : "Free"}</dd></div>
               <div className="flex justify-between text-[16px] font-bold"><dt>Total</dt><dd>{rs(o.total)}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-2">Payment</dt><dd className={o.paid ? "font-semibold text-success" : "font-semibold text-warning"}>{o.payment === "cod" ? "Cash on delivery" : "Bank transfer"} · {o.paid ? "Paid" : "Unpaid"}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-2">Payment</dt><dd className={o.paid ? "font-semibold text-success" : "font-semibold text-warning"}>{o.payment === "cod" ? (o.method === "delivery" ? "Cash on delivery" : "Cash at pickup") : "Bank transfer"} · {o.paid ? "Paid" : "Unpaid"}</dd></div>
             </dl>
           </Card>
 

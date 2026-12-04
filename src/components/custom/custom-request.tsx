@@ -7,8 +7,9 @@ import { Calendar, Check, ImagePlus, Info, Upload, X } from "lucide-react";
 import clsx from "clsx";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
 import { Button, Sticker } from "@/components/ui/button";
-import { Chip, Switch } from "@/components/ui/controls";
-import { CUSTOM_GALLERY } from "@/lib/data";
+import { Chip } from "@/components/ui/controls";
+import { CUSTOM_GALLERY, baseCakePrice, rs } from "@/lib/data";
+import { PK_MOBILE_ERROR, parsePkMobile } from "@/lib/phone";
 import { useStore } from "@/lib/store";
 import { prettyDate as fmtDate } from "@/lib/dates";
 import { rememberRequest } from "@/lib/orders";
@@ -23,7 +24,14 @@ const SIZES = [
   { id: "5+", label: "5 lb +", serves: "20+ ppl" },
 ];
 const TIERS = ["1 tier", "2 tiers", "3 tiers"];
-const BUDGETS = ["Under Rs 5k", "Rs 5k–8k", "Rs 8k–12k", "Rs 12k +"];
+/** max = the most this budget allows; a budget is disabled when it's below the starting price of the chosen size. */
+const BUDGETS = [
+  { label: "Under Rs 5k", max: 4999 },
+  { label: "Rs 5k–8k", max: 8000 },
+  { label: "Rs 8k–12k", max: 12000 },
+  { label: "Rs 12k–20k", max: 20000 },
+  { label: "Rs 20k +", max: Infinity },
+];
 type Photo = { id: string; url: string; name: string; file?: File };
 
 export function CustomRequest({ earliest }: { earliest: string }) {
@@ -38,13 +46,21 @@ export function CustomRequest({ earliest }: { earliest: string }) {
   const [size, setSize] = useState("3");
   const [tiers, setTiers] = useState("1 tier");
   const [flavour, setFlavour] = useState(FLAVOURS[0]?.id ?? "unsure");
-  const [eggless, setEggless] = useState(false);
   const [date, setDate] = useState("");
   const minDate = earliest;
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [budget, setBudget] = useState<string | null>(null);
+  const [phoneBlurred, setPhoneBlurred] = useState(false);
+  const minBudget = baseCakePrice(parseInt(size, 10) || 1);
+  const budgetOk = (b: (typeof BUDGETS)[number]) => b.max >= minBudget;
+  const pickSize = (id: string) => {
+    setSize(id);
+    const lb = parseInt(id, 10) || 1;
+    const chosen = BUDGETS.find((b) => b.label === budget);
+    if (chosen && chosen.max < baseCakePrice(lb)) setBudget(null);
+  };
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
@@ -73,7 +89,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
   const errors = {
     photos: photos.length === 0 && notes.trim().length < 10 ? "Add a photo or describe your idea" : "",
     date: !date ? "Pick a date" : date < minDate ? `Pick a date from ${fmtDate(minDate)}` : "",
-    phone: phone.replace(/\D/g, "").length < 10 ? "Enter a valid phone number" : "",
+    phone: parsePkMobile(phone) ? "" : PK_MOBILE_ERROR,
   };
   const valid = !errors.photos && !errors.date && !errors.phone;
 
@@ -87,16 +103,19 @@ export function CustomRequest({ earliest }: { earliest: string }) {
     setSending(true);
     const fd = new FormData();
     fd.set("name", name);
-    fd.set("phone", `92${phone.replace(/\D/g, "").replace(/^0/, "")}`);
+    fd.set("phone", parsePkMobile(phone) ?? phone);
     fd.set("occasion", occasion);
     fd.set("notes", notes);
     fd.set("size", SIZES.find((s) => s.id === size)?.label ?? size);
     fd.set("tiers", tiers);
     fd.set("flavour", FLAVOURS.find((f) => f.id === flavour)?.name ?? flavour);
-    fd.set("eggless", String(eggless));
     fd.set("date", date);
     fd.set("message", message);
-    if (budget) fd.set("budget", budget);
+    if (budget) {
+      fd.set("budget", budget);
+      const max = BUDGETS.find((b) => b.label === budget)?.max;
+      if (max && Number.isFinite(max)) fd.set("budgetMax", String(max));
+    }
     for (const p of photos) {
       if (p.file) fd.append("photos", p.file, p.file.name);
       else fd.append("gallery", p.url);
@@ -129,7 +148,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
             <SplitHeading as="h1" immediate text="Request a custom cake" className="display-lg mt-4 text-[42px] text-forest-900 md:text-[60px]" />
             <Reveal delay={0.2}>
               <p className="mt-4 max-w-[560px] text-[16px] text-forest-900 md:text-[18px]">
-                Share your idea and we’ll reply with a quote within {SETTINGS.quoteHours} hours. Minimum {SETTINGS.customNoticeDays} days’ notice, from{" "}
+                Share your idea and our team will contact you within {SETTINGS.quoteHours} hours. Minimum {SETTINGS.customNoticeDays} days’ notice, from{" "}
                 {SETTINGS.customMinLb} lb.
               </p>
             </Reveal>
@@ -271,7 +290,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
                   <motion.button
                     key={s.id}
                     whileTap={{ scale: 0.95 }}
-                    onClick={() => setSize(s.id)}
+                    onClick={() => pickSize(s.id)}
                     className={clsx("relative flex h-[68px] flex-col items-center justify-center rounded-[16px] border", on ? "border-transparent" : "border-line bg-white hover:border-line-strong")}
                   >
                     {on && <motion.span layoutId="c-size" className="absolute inset-0 rounded-[16px] border-2 border-forest-800 bg-forest-50" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
@@ -308,13 +327,6 @@ export function CustomRequest({ earliest }: { earliest: string }) {
                 );
               })}
             </div>
-            <div className="mt-4 flex items-center gap-4 rounded-[16px] border border-line bg-white p-4">
-              <div className="flex-1">
-                <p className="text-[15px] font-semibold">Eggless</p>
-                <p className="text-[13px] text-ink-2">Same taste, no eggs</p>
-              </div>
-              <Switch checked={eggless} onChange={setEggless} label="Eggless" />
-            </div>
           </Step>
 
           {/* 3 */}
@@ -349,18 +361,27 @@ export function CustomRequest({ earliest }: { earliest: string }) {
                 <span className="mt-1.5 block text-[13px] text-ink-2">{message.length}/30 characters</span>
               </label>
               <label className="block">
-                <span className="text-[14px] font-semibold">Phone for your quote</span>
-                <span className="mt-2 flex h-[52px] overflow-hidden rounded-xl border border-line-strong bg-white focus-within:border-forest-800 focus-within:ring-2 focus-within:ring-forest-800/20">
+                <span className="text-[14px] font-semibold">Mobile number</span>
+                <span
+                  className={clsx(
+                    "mt-2 flex h-[52px] overflow-hidden rounded-xl border bg-white focus-within:ring-2 focus-within:ring-forest-800/20",
+                    (touched || phoneBlurred) && errors.phone ? "border-berry-600" : "border-line-strong focus-within:border-forest-800",
+                  )}
+                >
                   <span className="grid place-items-center bg-cream-100 px-3.5 text-[15px] font-semibold">+92</span>
                   <input
                     inputMode="tel"
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    autoComplete="tel-national"
+                    maxLength={14}
+                    aria-invalid={(touched || phoneBlurred) && !!errors.phone}
+                    onChange={(e) => setPhone(e.target.value.replace(/[^\d\s+-]/g, ""))}
+                    onBlur={() => phone && setPhoneBlurred(true)}
                     placeholder="300 1234567"
                     className="w-full bg-transparent px-3.5 text-[15px] outline-none placeholder:text-ink-3"
                   />
                 </span>
-                <FieldError show={touched && !!errors.phone} text={errors.phone} fallback="We’ll also message you on WhatsApp" />
+                <FieldError show={(touched || phoneBlurred) && !!errors.phone} text={errors.phone} fallback="Our team will contact you on WhatsApp" />
               </label>
               <label className="block">
                 <span className="text-[14px] font-semibold">Your name (optional)</span>
@@ -376,12 +397,18 @@ export function CustomRequest({ earliest }: { earliest: string }) {
               <div className="sm:col-span-2">
                 <span className="text-[14px] font-semibold">Budget (optional)</span>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {BUDGETS.map((b) => (
-                    <Chip key={b} group="budget" selected={budget === b} onClick={() => setBudget(budget === b ? null : b)}>
-                      {b}
-                    </Chip>
-                  ))}
+                  {BUDGETS.map((b) => {
+                    const ok = budgetOk(b);
+                    return (
+                      <Chip key={b.label} group="budget" disabled={!ok} selected={budget === b.label} onClick={() => ok && setBudget(budget === b.label ? null : b.label)}>
+                          {b.label}
+                        </Chip>
+                    );
+                  })}
                 </div>
+                <p className="mt-2 text-[13px] text-ink-2">
+                  A {SIZES.find((s) => s.id === size)?.label} cake starts at <b className="text-ink">{rs(minBudget)}</b>, so lower budgets are switched off.
+                </p>
               </div>
             </div>
           </Step>
@@ -397,7 +424,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
                   ["Photos", photos.length ? `${photos.length} added` : "None yet"],
                   ["Occasion", occasion],
                   ["Size", `${SIZES.find((s) => s.id === size)?.label} · ${tiers}`],
-                  ["Flavour", `${flav?.name}${eggless ? " · eggless" : ""}`],
+                  ["Flavour", flav?.name ?? "—"],
                   ["Date", prettyDate],
                   ["Message", message || "—"],
                 ].map(([k, v]) => (
@@ -414,7 +441,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
               <div className="my-5 h-px bg-forest-600" />
               <p className="flex gap-2.5 rounded-2xl bg-forest-900 p-3.5 text-[13px] text-forest-100">
                 <Info className="mt-0.5 size-4 shrink-0 text-rose-300" />
-                This is a request, not an order. You pay only after you accept the quote.
+                This is a request, not an order. Our team will contact you with a price, and you pay only after you accept it.
               </p>
               {serverError && (
                 <p role="alert" className="mt-4 rounded-xl bg-berry-50 p-3 text-[14px] font-medium text-berry-600">
@@ -424,7 +451,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
               <div className="mt-5 hidden md:block">
                 <SubmitButton sending={sending} onClick={submit} />
               </div>
-              <p className="mt-3 hidden text-center text-[13px] text-forest-100 md:block">Reply within {SETTINGS.quoteHours} hours</p>
+              <p className="mt-3 hidden text-center text-[13px] text-forest-100 md:block">Our team will contact you within {SETTINGS.quoteHours} hours</p>
             </div>
           </Reveal>
         </aside>
@@ -503,9 +530,9 @@ function SubmitButton({ sending, onClick, dark }: { sending: boolean; onClick: (
 function Sent({ id, quoteHours, advance }: { id: string; quoteHours: number; advance: number }) {
   const steps = [
     ["Request sent", "Just now", true],
-    ["Quote from the baker", `Within ${quoteHours} hours`, false],
+    ["Our team contacts you", `Within ${quoteHours} hours, with a price`, false],
     [`Pay ${advance}% advance`, "Books your date", false],
-    ["Baked & delivered", "On your chosen date", false],
+    ["Baked & ready for pickup", "On your chosen date", false],
   ] as const;
   return (
     <section className="mx-auto flex max-w-[560px] flex-col items-center px-5 pb-40 pt-14 text-center md:pb-24">
@@ -521,7 +548,7 @@ function Sent({ id, quoteHours, advance }: { id: string; quoteHours: number; adv
       </motion.div>
       <SplitHeading as="h1" immediate delay={0.3} text="Request sent!" className="display-lg mt-6 text-[44px] text-forest-900" />
       <Reveal delay={0.5}>
-        <p className="mt-3 text-[16px] text-ink-2">We’ll send your quote within {quoteHours} hours, here and on WhatsApp.</p>
+        <p className="mt-3 text-[16px] text-ink-2">Our team will contact you within {quoteHours} hours on WhatsApp. Your price will also show up here.</p>
         <p className="mt-4 inline-flex gap-2 rounded-full bg-cream-100 px-4 py-2 text-[14px]">
           Request <b>#{id}</b>
         </p>

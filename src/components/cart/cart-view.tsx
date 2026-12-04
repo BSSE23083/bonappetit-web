@@ -2,18 +2,16 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Lock, ShoppingBag, Trash2, Truck } from "lucide-react";
+import { Lock, ShoppingBag, Store, Trash2 } from "lucide-react";
 import { ProductImage } from "@/components/product-card";
 import { Reveal, SplitHeading } from "@/components/motion";
 import { Button } from "@/components/ui/button";
 import { AnimatedText, Stepper } from "@/components/ui/controls";
 import { useCart } from "@/lib/cart";
 import { rs } from "@/lib/data";
-import { useStore } from "@/lib/store";
 
 export function CartView() {
-  const { lines, subtotal, delivery, total, setQty, remove, ready } = useCart();
-  const { settings } = useStore();
+  const { lines, subtotal, total, setQty, remove, ready } = useCart();
 
   if (!ready) return <div className="min-h-[60vh]" />;
 
@@ -51,24 +49,19 @@ export function CartView() {
     );
   }
 
-  const toFree = Math.max(0, settings.freeDeliveryOver - subtotal);
-  const pct = Math.min(1, subtotal / settings.freeDeliveryOver);
-
   return (
     <section className="mx-auto max-w-[1200px] px-5 pb-40 pt-8 md:px-6 md:pb-24 md:pt-12">
       <SplitHeading as="h1" immediate text="Your cart" className="display-lg text-[42px] text-forest-900 md:text-[56px]" />
-      <p className="mt-2 text-[15px] text-ink-2">{lines.reduce((s, l) => s + l.qty, 0)} items · baked fresh for your chosen date</p>
+      <p className="mt-2 text-[15px] text-ink-2">{lines.reduce((s, l) => s + l.qty, 0)} items · baked fresh for your pickup day</p>
 
       <div className="mt-8 grid gap-8 md:grid-cols-[1fr_400px] md:gap-10">
         <div className="flex flex-col gap-4">
           <div className="rounded-[18px] border border-forest-100 bg-forest-50 p-4">
             <p className="flex items-center gap-2.5 text-[15px] font-semibold text-forest-800">
-              <Truck className="size-5" />
-              {toFree > 0 ? <>Add {rs(toFree)} more for free delivery</> : <>You’ve unlocked free delivery!</>}
+              <Store className="size-5 shrink-0" />
+              Pickup only · ready from tomorrow
             </p>
-            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-forest-100">
-              <motion.div className="h-full rounded-full bg-forest-800" initial={{ width: 0 }} animate={{ width: `${pct * 100}%` }} transition={{ type: "spring", stiffness: 120, damping: 20 }} />
-            </div>
+            <p className="mt-1 pl-[30px] text-[13px] text-forest-800/80">You’ll choose your pickup day and time at checkout.</p>
           </div>
 
           <AnimatePresence initial={false}>
@@ -92,7 +85,7 @@ export function CartView() {
                     </motion.button>
                   </div>
                   <p className="mt-0.5 text-[14px] text-ink-2">
-                    {[l.sizeLabel, l.flavour, l.eggless ? "Eggless" : ""].filter(Boolean).join(" · ")}
+                    {[l.sizeLabel, l.flavour].filter(Boolean).join(" · ")}
                   </p>
                   {l.message && <p className="mt-2 w-fit rounded-lg bg-rose-100 px-2.5 py-1 text-[13px] text-berry-600">“{l.message}”</p>}
                   <div className="mt-auto flex items-center justify-between pt-3">
@@ -110,7 +103,7 @@ export function CartView() {
             <h2 className="font-display text-[24px] font-bold">Order summary</h2>
             <dl className="mt-4 space-y-2.5 text-[15px]">
               <Row k="Subtotal" v={rs(subtotal)} />
-              <Row k="Delivery" v={delivery ? rs(delivery) : "Free"} />
+              <Row k="Pickup" v="Free" />
             </dl>
             <div className="my-4 h-px bg-line" />
             <div className="flex items-baseline justify-between">
@@ -123,7 +116,7 @@ export function CartView() {
               </Button>
             </div>
             <p className="mt-3 flex items-center justify-center gap-1.5 text-[13px] text-ink-2">
-              <Lock className="size-3.5" /> Pay on delivery or by bank transfer
+              <Lock className="size-3.5" /> Pay at pickup or by bank transfer
             </p>
             <Link href="/cakes" className="mt-3 block text-center text-[14px] font-semibold text-forest-800 hover:underline">
               Continue shopping

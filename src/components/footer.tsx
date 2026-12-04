@@ -12,7 +12,7 @@ export async function Footer({ waveFrom = C.cream50 }: { waveFrom?: string }) {
   const ig = s.instagram ? (s.instagram.startsWith("http") ? s.instagram : `https://instagram.com/${s.instagram.replace(/^@/, "")}`) : null;
   const cols = [
     { h: "Shop", links: [["Cakes", "/cakes"], ["Brownies", "/brownies"], ["Custom cakes", "/custom"], ["My account", "/account"]] },
-    { h: "Help", links: [["Track an order", "/account#track"], ["Delivery & pickup", "/contact"], ["Contact us", "/contact"]] },
+    { h: "Help", links: [["Track an order", "/account#track"], ["Pickup info", "/contact"], ["Contact us", "/contact"]] },
   ];
   return (
     <footer className="pb-24 md:pb-0">
@@ -50,14 +50,14 @@ export async function Footer({ waveFrom = C.cream50 }: { waveFrom?: string }) {
             <ul className="space-y-3 text-[15px]">
               <li>{s.hours}</li>
               <li>{s.pickupAddress ? `Pickup: ${s.pickupAddress}` : "Pickup by appointment"}</li>
-              <li>Delivery across the city</li>
+              <li>Pickup only · ready from tomorrow</li>
             </ul>
           </div>
         </div>
         <div className="border-t border-forest-800">
           <div className="mx-auto flex max-w-[1200px] flex-col items-center justify-between gap-2 px-6 py-6 text-[13px] text-forest-100 md:flex-row">
             <span>© 2026 Bon Appétit</span>
-            <Link href="/contact" className="hover:text-rose-300">Delivery, refunds & contact</Link>
+            <Link href="/contact" className="hover:text-rose-300">Pickup, refunds & contact</Link>
           </div>
         </div>
       </div>

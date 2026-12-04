@@ -8,6 +8,16 @@ import { ORDER_STATUSES, REQUEST_STATUSES, type OrderStatus, type ProductImage, 
 import { checkCredentials, createSession, destroySession, requireAdmin } from "@/lib/auth";
 import { saveImage } from "@/lib/storage";
 import { getSettings } from "@/lib/queries";
+import { OCCASIONS } from "@/lib/data";
+
+function parseList(json: string): string[] {
+  try {
+    const v = JSON.parse(json || "[]");
+    return Array.isArray(v) ? v.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
 type Result = { ok: true; message?: string } | { ok: false; error: string };
 
@@ -58,7 +68,7 @@ export async function sendQuote(
     .map((l) => ({ label: String(l.label).trim().slice(0, 80), amount: Math.max(0, Math.round(Number(l.amount) || 0)) }))
     .filter((l) => l.label && l.amount > 0);
   if (!lines.length) return { ok: false, error: "Add at least one line with a price" };
-  const delivery = Math.max(0, Math.round(Number(input.delivery) || 0));
+  const delivery = 0; // pickup only
   const advancePercent = Math.min(100, Math.max(0, Math.round(Number(input.advancePercent) || 0)));
   const validHours = Math.min(24 * 14, Math.max(1, Math.round(Number(input.validHours) || 48)));
   const total = lines.reduce((s, l) => s + l.amount, 0) + delivery;
@@ -149,7 +159,8 @@ export async function saveProduct(form: FormData): Promise<Result & { slug?: str
     images,
     sizes,
     flavourIds,
-    egglessPrice: get("eggless") === "true" ? Math.max(0, Number(get("egglessPrice")) || 0) : null,
+    egglessPrice: null,
+    occasions: category === "cakes" ? parseList(get("occasions")).filter((o) => OCCASIONS.some((x) => x.id === o)) : [],
     messageOnCake: get("messageOnCake") === "true",
     mixUpTo,
     active: get("active") !== "false",
@@ -198,7 +209,7 @@ export async function saveFlavour(form: FormData): Promise<Result> {
   if (name.length < 2) return { ok: false, error: "Flavour needs a name" };
   const kind = get("kind") === "brownie" ? "brownie" : "cake";
   const swatch = /^#[0-9a-fA-F]{6}$/.test(get("swatch")) ? get("swatch") : "#EADBBE";
-  const values = { name, kind: kind as "cake" | "brownie", note: get("note").slice(0, 60), surcharge: Math.max(0, Number(get("surcharge")) || 0), swatch, active: get("active") !== "false", sort: Number(get("sort")) || 0 };
+  const values = { name, kind: kind as "cake" | "brownie", note: get("note").slice(0, 60), tag: ["Seasonal", "Signature"].includes(get("tag")) ? get("tag") : "", surcharge: Math.max(0, Number(get("surcharge")) || 0), swatch, active: get("active") !== "false", sort: Number(get("sort")) || 0 };
   const db = await getDb();
   const id = get("id");
   if (id) await db.update(schema.flavours).set(values).where(eq(schema.flavours.id, id));
@@ -265,7 +276,6 @@ export async function saveSettings(form: FormData): Promise<Result> {
     const n = Number(get(k));
     return Number.isFinite(n) && get(k) !== "" ? Math.min(max, Math.max(min, Math.round(n))) : fallback;
   };
-  const cutoff = /^\d{2}:\d{2}$/.test(get("orderCutoff")) ? get("orderCutoff") : current.orderCutoff;
   const slots = get("slots")
     .split("\n")
     .map((s) => s.trim())
@@ -274,16 +284,15 @@ export async function saveSettings(form: FormData): Promise<Result> {
   const data: ShopSettings = {
     ...current,
     takingOrders: get("takingOrders") === "true",
-    orderCutoff: cutoff,
+    orderNoticeDays: num("orderNoticeDays", 1, 30, current.orderNoticeDays ?? 1),
     customNoticeDays: num("customNoticeDays", 0, 60, current.customNoticeDays),
     customMinLb: num("customMinLb", 1, 20, current.customMinLb),
     quoteHours: num("quoteHours", 1, 168, current.quoteHours),
     advancePercent: num("advancePercent", 0, 100, current.advancePercent),
-    deliveryFee: num("deliveryFee", 0, 100000, current.deliveryFee),
-    freeDeliveryOver: num("freeDeliveryOver", 0, 10000000, current.freeDeliveryOver),
     dailyCakeLimit: num("dailyCakeLimit", 0, 500, current.dailyCakeLimit),
     whatsappNumber: get("whatsappNumber").replace(/\D/g, "").slice(0, 15),
     phone: get("phone").slice(0, 30),
+    notifyEmail: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(get("notifyEmail")) ? get("notifyEmail").slice(0, 120) : "",
     instagram: get("instagram").slice(0, 100),
     hours: get("hours").slice(0, 80) || current.hours,
     pickupAddress: get("pickupAddress").slice(0, 200),

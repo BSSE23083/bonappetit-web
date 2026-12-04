@@ -14,8 +14,7 @@ export type OrderLine = {
   image: ProductImage;
   sizeId: string;
   sizeLabel: string;
-  flavour?: string; // display text, e.g. "Red Velvet" or "Classic Fudge ×2, Walnut ×2"
-  eggless?: boolean;
+  flavour?: string; // display text, e.g. "London Chocolate"
   message?: string;
   unitPrice: number;
   qty: number;
@@ -34,21 +33,25 @@ export type Quote = {
 
 export type ShopSettings = {
   takingOrders: boolean;
-  orderCutoff: string; // "18:00"
+  /** days of notice for regular orders (1 = earliest pickup is tomorrow) */
+  orderNoticeDays: number;
   customNoticeDays: number;
   customMinLb: number;
   quoteHours: number;
   advancePercent: number;
-  deliveryFee: number;
-  freeDeliveryOver: number;
   dailyCakeLimit: number;
+  /** order alerts and the customer WhatsApp button go to this number (digits with country code) */
   whatsappNumber: string;
+  /** order alerts are emailed here */
+  notifyEmail: string;
   phone: string;
   instagram: string;
   hours: string;
   pickupAddress: string;
   bankDetails: string;
   slots: string[];
+  /** starter-catalogue version this database was last upgraded to */
+  catalogVersion?: number;
 };
 
 /* ------------------------------------------------------------------
@@ -65,7 +68,9 @@ export const products = pgTable("products", {
   images: jsonb("images").$type<ProductImage[]>().notNull().default([]),
   sizes: jsonb("sizes").$type<SizeOption[]>().notNull().default([]),
   flavourIds: jsonb("flavour_ids").$type<string[]>().notNull().default([]),
-  /** null = eggless not offered */
+  /** occasion ids, see OCCASIONS in src/lib/data.ts */
+  occasions: jsonb("occasions").$type<string[]>().notNull().default([]),
+  /** legacy column, no longer used */
   egglessPrice: integer("eggless_price"),
   messageOnCake: boolean("message_on_cake").notNull().default(false),
   /** brownie boxes: max number of flavours to mix (null = not a box) */
@@ -81,6 +86,8 @@ export const flavours = pgTable("flavours", {
   note: text("note").notNull().default(""),
   surcharge: integer("surcharge").notNull().default(0),
   swatch: text("swatch").notNull().default("#EADBBE"),
+  /** "" (classic), "Seasonal" or "Signature" */
+  tag: text("tag").notNull().default(""),
   kind: text("kind").$type<"cake" | "brownie">().notNull(),
   active: boolean("active").notNull().default(true),
   sort: integer("sort").notNull().default(0),
@@ -108,7 +115,8 @@ export const orders = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     customerName: text("customer_name").notNull(),
     phone: text("phone").notNull(),
-    method: text("method").$type<"delivery" | "pickup">().notNull(),
+    /** always "pickup" now; "delivery" only on old orders */
+    method: text("method").$type<"delivery" | "pickup">().notNull().default("pickup"),
     address: text("address"),
     date: text("date").notNull(), // yyyy-mm-dd
     slot: text("slot").notNull(),
@@ -139,6 +147,7 @@ export const customRequests = pgTable(
     size: text("size").notNull(),
     tiers: text("tiers").notNull(),
     flavour: text("flavour").notNull(),
+    /** legacy column, no longer used */
     eggless: boolean("eggless").notNull().default(false),
     date: text("date").notNull(),
     message: text("message").notNull().default(""),
@@ -149,7 +158,7 @@ export const customRequests = pgTable(
   (t) => [index("requests_status_idx").on(t.status)],
 );
 
-export const ORDER_STATUSES = ["Placed", "Confirmed", "Baking", "Ready", "Out for delivery", "Delivered", "Cancelled"] as const;
+export const ORDER_STATUSES = ["Placed", "Confirmed", "Baking", "Ready", "Picked up", "Cancelled"] as const;
 export type OrderStatus = (typeof ORDER_STATUSES)[number];
 
 export const REQUEST_STATUSES = ["Quote pending", "Quote sent", "Accepted", "Declined", "Cancelled"] as const;

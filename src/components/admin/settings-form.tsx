@@ -36,27 +36,21 @@ export function SettingsForm({ s }: { s: ShopSettings }) {
 
       <Card title="Orders & capacity">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Next-day order cut-off" hint="Orders after this time start from the day after tomorrow">
-            <input name="orderCutoff" type="time" defaultValue={s.orderCutoff} className={inputCls} />
+          <Field label="Order notice (days)" hint="1 = customers can pick up from tomorrow">
+            <input name="orderNoticeDays" inputMode="numeric" defaultValue={s.orderNoticeDays ?? 1} className={inputCls} />
           </Field>
           <Field label="Max cakes per day" hint="Default for every day; override days in Availability">
             <input name="dailyCakeLimit" inputMode="numeric" defaultValue={s.dailyCakeLimit} className={inputCls} />
           </Field>
-          <Field label="Delivery time slots" hint="One per line" className="sm:col-span-2">
+          <Field label="Pickup time slots" hint="One per line" className="sm:col-span-2">
             <textarea name="slots" rows={5} defaultValue={s.slots.join("\n")} className={`${inputCls} h-auto resize-y py-2.5`} />
           </Field>
         </div>
       </Card>
 
-      <Card title="Delivery & pickup">
+      <Card title="Pickup">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Delivery fee (Rs)">
-            <input name="deliveryFee" inputMode="numeric" defaultValue={s.deliveryFee} className={inputCls} />
-          </Field>
-          <Field label="Free delivery over (Rs)">
-            <input name="freeDeliveryOver" inputMode="numeric" defaultValue={s.freeDeliveryOver} className={inputCls} />
-          </Field>
-          <Field label="Pickup address" hint="Shown to customers who choose pickup" className="sm:col-span-2">
+          <Field label="Pickup address" hint="Shown to every customer. There is no delivery." className="sm:col-span-2">
             <input name="pickupAddress" defaultValue={s.pickupAddress} className={inputCls} />
           </Field>
         </div>
@@ -70,7 +64,7 @@ export function SettingsForm({ s }: { s: ShopSettings }) {
           <Field label="Minimum size (lb)">
             <input name="customMinLb" inputMode="numeric" defaultValue={s.customMinLb} className={inputCls} />
           </Field>
-          <Field label="Quote reply time (hours)" hint="Promised to customers">
+          <Field label="Team contacts within (hours)" hint="Promised to customers">
             <input name="quoteHours" inputMode="numeric" defaultValue={s.quoteHours} className={inputCls} />
           </Field>
           <Field label="Advance to book (%)">
@@ -81,8 +75,11 @@ export function SettingsForm({ s }: { s: ShopSettings }) {
 
       <Card title="Payments & contact">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="WhatsApp number" hint="With country code, digits only, e.g. 923001234567">
+          <Field label="WhatsApp number" hint="With country code, digits only, e.g. 923227776944. New orders are sent here.">
             <input name="whatsappNumber" inputMode="tel" defaultValue={s.whatsappNumber} className={inputCls} />
+          </Field>
+          <Field label="Order alert email" hint="New orders and custom requests are emailed here">
+            <input name="notifyEmail" type="email" defaultValue={s.notifyEmail} placeholder="you@example.com" className={inputCls} />
           </Field>
           <Field label="Phone (for calls)">
             <input name="phone" inputMode="tel" defaultValue={s.phone} className={inputCls} />

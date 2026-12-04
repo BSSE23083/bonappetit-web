@@ -21,4 +21,4 @@ export function rememberRequest(code: string) {
   store.write((m) => ({ ...m, requests: [code, ...m.requests.filter((c) => c !== code)].slice(0, 50) }));
 }
 
-export const ORDER_STEPS = ["Placed", "Confirmed", "Baking", "Ready", "Out for delivery", "Delivered"] as const;
+export const ORDER_STEPS = ["Placed", "Confirmed", "Baking", "Ready", "Picked up"] as const;

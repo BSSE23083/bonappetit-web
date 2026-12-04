@@ -63,7 +63,7 @@ async function Detail({ code }: { code: string }) {
                 ["Phone", `+${r.phone}`],
                 ["Occasion", r.occasion],
                 ["Size", `${r.size} · ${r.tiers}`],
-                ["Flavour", `${r.flavour}${r.eggless ? " · EGGLESS" : ""}`],
+                ["Flavour", r.flavour],
                 ["Date", prettyDate(r.date, { weekday: "long", day: "numeric", month: "long" })],
                 ["Message", r.message || "—"],
                 ["Budget", r.budget || "—"],
@@ -95,7 +95,7 @@ async function Detail({ code }: { code: string }) {
           code={r.code}
           status={r.status}
           initial={r.quote}
-          defaults={{ advancePercent: settings.advancePercent, delivery: settings.deliveryFee, size: r.size, flavour: r.flavour }}
+          defaults={{ advancePercent: settings.advancePercent, delivery: 0, size: r.size, flavour: r.flavour }}
         />
       </div>
     </div>

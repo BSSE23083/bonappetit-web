@@ -24,7 +24,6 @@ async function Content({ code }: { code: string }) {
     size: r.size,
     tiers: r.tiers,
     flavour: r.flavour,
-    eggless: r.eggless,
     date: r.date,
     message: r.message,
     notes: r.notes,

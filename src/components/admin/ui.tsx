@@ -6,6 +6,8 @@ export const ORDER_TONE: Record<string, string> = {
   Confirmed: "bg-info-bg text-info",
   Baking: "bg-warning-bg text-warning",
   Ready: "bg-success-bg text-success",
+  "Picked up": "bg-success-bg text-success",
+  // older orders from before pickup-only
   "Out for delivery": "bg-info-bg text-info",
   Delivered: "bg-success-bg text-success",
   Cancelled: "bg-berry-50 text-berry-600",

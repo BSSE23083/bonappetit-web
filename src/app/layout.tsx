@@ -21,10 +21,10 @@ export const metadata: Metadata = {
     default: "Bon Appétit · Home-baked cakes & brownies",
     template: "%s · Bon Appétit",
   },
-  description: "Cakes sold by the pound, fudgy brownie boxes and custom creations, baked fresh to order.",
+  description: "Cakes for every occasion, walnut & cranberry brownies and custom creations. Baked fresh to order, pickup from tomorrow.",
   openGraph: {
     title: "Bon Appétit · Home-baked cakes & brownies",
-    description: "Cakes sold by the pound, fudgy brownie boxes and custom creations, baked fresh to order.",
+    description: "Cakes for every occasion, walnut & cranberry brownies and custom creations. Baked fresh to order, pickup from tomorrow.",
     images: ["/images/hero-ruffle.jpg"],
   },
 };

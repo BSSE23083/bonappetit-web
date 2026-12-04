@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowRight, ChevronDown, X } from "lucide-react";
 import clsx from "clsx";
 import { ProductCard } from "@/components/product-card";
 import { Reveal, SplitHeading } from "@/components/motion";
 import { Button } from "@/components/ui/button";
-import type { Category, Product } from "@/lib/data";
+import { OCCASIONS, type Category, type Product } from "@/lib/data";
 
 type Sort = "popular" | "low" | "high";
 
@@ -16,32 +16,49 @@ export function ShopView({ category, products }: { category: Category; products:
   const [badge, setBadge] = useState<string | null>(null);
   const [maxPrice, setMaxPrice] = useState<number | null>(null);
   const [sort, setSort] = useState<Sort>("popular");
+  const [occasion, setOccasion] = useState<string | null>(null);
 
-  const filters =
+  // Home-page occasion cards link to /cakes?occasion=wedding. Read it after mount so the
+  // product grid itself can still be pre-rendered.
+  useEffect(() => {
+    const o = new URLSearchParams(window.location.search).get("occasion");
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (o && OCCASIONS.some((x) => x.id === o)) setOccasion(o);
+  }, []);
+
+  const pickOccasion = (o: string | null) => {
+    setOccasion(o);
+    const url = new URL(window.location.href);
+    if (o) url.searchParams.set("occasion", o);
+    else url.searchParams.delete("occasion");
+    window.history.replaceState(window.history.state, "", url);
+  };
+
+  const filters: { label: string; kind: "badge" | "price"; value: string | number }[] =
     category === "cakes"
       ? [
           { label: "Bestsellers", kind: "badge", value: "Bestseller" },
           { label: "New", kind: "badge", value: "New" },
-          { label: "Under Rs 2,000", kind: "price", value: 1999 },
         ]
-      : [
-          { label: "Boxes", kind: "badge", value: "Bestseller" },
-          { label: "Under Rs 500", kind: "price", value: 500 },
-        ];
+      : [];
 
   const list = useMemo(() => {
-    let l = products.filter((p) => (badge ? p.badge === badge : true)).filter((p) => (maxPrice ? p.sizes[0].price <= maxPrice : true));
+    let l = products
+      .filter((p) => (badge ? p.badge === badge : true))
+      .filter((p) => (maxPrice ? p.sizes[0].price <= maxPrice : true))
+      .filter((p) => (occasion ? p.occasions.includes(occasion) : true));
     if (sort === "low") l = [...l].sort((a, b) => a.sizes[0].price - b.sizes[0].price);
     if (sort === "high") l = [...l].sort((a, b) => b.sizes[0].price - a.sizes[0].price);
     return l;
-  }, [products, badge, maxPrice, sort]);
+  }, [products, badge, maxPrice, sort, occasion]);
 
-  const active = badge || maxPrice;
+  const active = badge || maxPrice || occasion;
+  const occasionLabel = OCCASIONS.find((o) => o.id === occasion)?.label;
   const title = category === "cakes" ? "Cakes, by the pound" : "Brownies & boxes";
   const intro =
     category === "cakes"
-      ? "Every cake is baked to order. Pick a design, choose a size from 1 to 4 lb, then your flavour."
-      : "Fudgy, gooey and packed in our signature green box. Order singles or mix your own box.";
+      ? "Every cake is baked to order for pickup. Pick a design, choose a size in pounds, then your flavour."
+      : "Fudgy walnut & cranberry brownies, baked to order and packed in our signature green box.";
 
   return (
     <>
@@ -79,7 +96,7 @@ export function ShopView({ category, products }: { category: Category; products:
             <Link href="/custom" className="inline-flex h-10 shrink-0 items-center rounded-full border border-line bg-white px-[18px] text-[14px] font-semibold hover:border-line-strong">
               Custom
             </Link>
-            <span className="mx-1 hidden w-px self-stretch bg-line md:block" />
+            {filters.length > 0 && <span className="mx-1 hidden w-px self-stretch bg-line md:block" />}
             {filters.map((f) => {
               const on = f.kind === "badge" ? badge === f.value : maxPrice === f.value;
               return (
@@ -131,9 +148,31 @@ export function ShopView({ category, products }: { category: Category; products:
           </div>
         </div>
 
+        {category === "cakes" && (
+          <div className="no-scrollbar -mx-5 mt-4 flex gap-2 overflow-x-auto px-5 md:mx-0 md:mt-5 md:flex-wrap md:px-0" role="group" aria-label="Occasion">
+            {[{ id: null, short: "All occasions" }, ...OCCASIONS].map((o) => {
+              const on = occasion === o.id;
+              return (
+                <motion.button
+                  key={o.id ?? "all"}
+                  whileTap={{ scale: 0.94 }}
+                  onClick={() => pickOccasion(o.id)}
+                  aria-pressed={on}
+                  className={clsx(
+                    "inline-flex h-9 shrink-0 items-center rounded-full border px-4 text-[13px] font-semibold transition-colors",
+                    on ? "border-berry-600 bg-rose-100 text-berry-600" : "border-line bg-white text-ink hover:border-line-strong",
+                  )}
+                >
+                  {o.short}
+                </motion.button>
+              );
+            })}
+          </div>
+        )}
+
         <p className="mt-6 hidden text-[15px] text-ink-2 md:block">
           Showing <span className="font-semibold text-ink">{list.length}</span> {category}
-          {active ? " · filtered" : ""}
+          {occasionLabel ? <> for <span className="font-semibold text-ink">{occasionLabel}</span></> : active ? " · filtered" : ""}
         </p>
 
         <motion.div layout className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-8 md:mt-6 md:grid-cols-3 md:gap-x-6 md:gap-y-12 lg:grid-cols-4">
@@ -158,7 +197,7 @@ export function ShopView({ category, products }: { category: Category; products:
             <p className="font-display text-[24px] font-bold">Nothing matches those filters</p>
             <p className="mt-2 text-ink-2">Try clearing a filter, or let us bake something just for you.</p>
             <div className="mt-6 flex justify-center gap-3">
-              <Button variant="secondary" size="md" onClick={() => { setBadge(null); setMaxPrice(null); }}>
+              <Button variant="secondary" size="md" onClick={() => { setBadge(null); setMaxPrice(null); pickOccasion(null); }}>
                 Clear filters
               </Button>
               <Button href="/custom" size="md">Custom cake</Button>

@@ -7,7 +7,6 @@ export type LineInput = {
   sizeId: string;
   flavourId?: string;
   mix?: Record<string, number>;
-  eggless?: boolean;
   message?: string;
   qty: number;
 };
@@ -54,14 +53,8 @@ export function priceLine(
     flavourText = f.name;
   }
 
-  let eggless = false;
-  if (input.eggless) {
-    if (!product.eggless?.available) return { ok: false, error: `${product.name}: eggless isn’t offered` };
-    eggless = true;
-  }
-
   const message = (input.message ?? "").trim().slice(0, 30) || undefined;
-  const unitPrice = size.price + surcharge + (eggless ? product.eggless!.price : 0);
+  const unitPrice = size.price + surcharge;
 
   return {
     ok: true,
@@ -74,7 +67,6 @@ export function priceLine(
       sizeId: size.id,
       sizeLabel: size.label,
       flavour: flavourText,
-      eggless: eggless || undefined,
       message,
       unitPrice,
       qty,
@@ -82,7 +74,3 @@ export function priceLine(
   };
 }
 
-export function deliveryFor(subtotal: number, method: "delivery" | "pickup", fee: number, freeOver: number) {
-  if (method === "pickup" || subtotal === 0 || subtotal >= freeOver) return 0;
-  return fee;
-}

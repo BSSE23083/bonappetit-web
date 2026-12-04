@@ -39,8 +39,7 @@ async function Orders({ searchParams }: PageProps<"/admin/orders">) {
           { label: "Confirmed", value: "Confirmed", href: href("Confirmed"), count: counts.Confirmed ?? 0 },
           { label: "Baking", value: "Baking", href: href("Baking"), count: counts.Baking ?? 0 },
           { label: "Ready", value: "Ready", href: href("Ready"), count: counts.Ready ?? 0 },
-          { label: "Out", value: "Out for delivery", href: href("Out for delivery"), count: counts["Out for delivery"] ?? 0 },
-          { label: "Delivered", value: "Delivered", href: href("Delivered") },
+          { label: "Picked up", value: "Picked up", href: href("Picked up") },
           { label: "Cancelled", value: "Cancelled", href: href("Cancelled") },
           { label: "All", value: "all", href: "/admin/orders?status=all&scope=all" },
         ]}
@@ -62,7 +61,7 @@ async function Orders({ searchParams }: PageProps<"/admin/orders">) {
               <thead className="bg-cream-100 text-[12px] uppercase tracking-wide text-ink-2">
                 <tr>
                   <th className="px-5 py-3">Order</th>
-                  <th className="px-3 py-3">Delivery</th>
+                  <th className="px-3 py-3">Pickup</th>
                   <th className="px-3 py-3">Items</th>
                   <th className="px-3 py-3 text-right">Total</th>
                   <th className="px-5 py-3">Status</th>

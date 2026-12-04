@@ -2,8 +2,6 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { createLocalStore, useHydrated } from "./client-store";
-import { useStore } from "./store";
-import { deliveryFor } from "./pricing";
 
 export type CartLine = {
   key: string; // unique per product + options
@@ -16,7 +14,6 @@ export type CartLine = {
   flavourId?: string;
   mix?: Record<string, number>;
   flavour?: string; // display text
-  eggless?: boolean;
   message?: string;
   unitPrice: number;
   qty: number;
@@ -28,7 +25,6 @@ type CartCtx = {
   lines: CartLine[];
   count: number;
   subtotal: number;
-  delivery: number;
   total: number;
   add: (line: Omit<CartLine, "key" | "qty">, qty?: number) => void;
   setQty: (key: string, qty: number) => void;
@@ -45,7 +41,6 @@ const cartStore = createLocalStore<CartLine[]>("ba-cart-v2", EMPTY);
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const lines = cartStore.useValue();
   const ready = useHydrated();
-  const { settings } = useStore();
   const [toast, setToast] = useState<Toast>(null);
 
   useEffect(() => {
@@ -55,7 +50,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [toast]);
 
   const add = useCallback<CartCtx["add"]>((line, qty = 1) => {
-    const key = [line.slug, line.sizeId, line.flavourId, JSON.stringify(line.mix ?? {}), line.eggless ? "eggless" : "", line.message].join("|");
+    const key = [line.slug, line.sizeId, line.flavourId, JSON.stringify(line.mix ?? {}), line.message].join("|");
     cartStore.write((prev) => {
       const found = prev.find((l) => l.key === key);
       if (found) return prev.map((l) => (l.key === key ? { ...l, qty: l.qty + qty } : l));
@@ -73,9 +68,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const value = useMemo(() => {
     const count = lines.reduce((s, l) => s + l.qty, 0);
     const subtotal = lines.reduce((s, l) => s + l.qty * l.unitPrice, 0);
-    const delivery = deliveryFor(subtotal, "delivery", settings.deliveryFee, settings.freeDeliveryOver);
-    return { lines, count, subtotal, delivery, total: subtotal + delivery, add, setQty, remove, clear, toast, ready };
-  }, [lines, add, setQty, remove, clear, toast, ready, settings.deliveryFee, settings.freeDeliveryOver]);
+    // Pickup only: no delivery charges.
+    return { lines, count, subtotal, total: subtotal, add, setQty, remove, clear, toast, ready };
+  }, [lines, add, setQty, remove, clear, toast, ready]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

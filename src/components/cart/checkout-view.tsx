@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { AlertCircle, Banknote, ChevronLeft, Landmark, Lock, MapPin, Store, Truck } from "lucide-react";
+import { AlertCircle, Banknote, ChevronLeft, Landmark, Lock, Store } from "lucide-react";
 import clsx from "clsx";
 import { ProductImage } from "@/components/product-card";
 import { Reveal, SplitHeading } from "@/components/motion";
@@ -12,7 +12,7 @@ import { AnimatedText } from "@/components/ui/controls";
 import { useCart } from "@/lib/cart";
 import { rs } from "@/lib/data";
 import { useStore } from "@/lib/store";
-import { deliveryFor } from "@/lib/pricing";
+import { parsePkMobile, PK_MOBILE_ERROR } from "@/lib/phone";
 import { dayOfMonth, weekday } from "@/lib/dates";
 import { rememberOrder } from "@/lib/orders";
 import { getCheckoutDays, placeOrder } from "@/app/actions/shop";
@@ -22,10 +22,9 @@ export function CheckoutView() {
   const router = useRouter();
   const { settings } = useStore();
   const { lines, subtotal, ready, clear } = useCart();
-  const [method, setMethod] = useState<"delivery" | "pickup">("delivery");
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
+  const [phoneBlurred, setPhoneBlurred] = useState(false);
   const [notes, setNotes] = useState("");
   const [days, setDays] = useState<DayInfo[] | null>(null);
   const [taking, setTaking] = useState(true);
@@ -58,15 +57,16 @@ export function CheckoutView() {
   const firstOpen = days?.find(usable)?.date ?? "";
   const date = pickedDate && days?.some((d) => d.date === pickedDate && usable(d)) ? pickedDate : firstOpen;
 
-  const delivery = deliveryFor(subtotal, method, settings.deliveryFee, settings.freeDeliveryOver);
-  const total = subtotal + delivery;
+  const total = subtotal; // pickup only, no delivery charges
+  const phoneFull = parsePkMobile(phone);
   const errors = {
     name: name.trim().length < 2,
-    phone: phone.replace(/\D/g, "").length < 10,
-    address: method === "delivery" && address.trim().length < 6,
+    phone: !phoneFull,
     date: !date,
   };
-  const valid = !errors.name && !errors.phone && !errors.address && !errors.date;
+  const valid = !errors.name && !errors.phone && !errors.date;
+  // Show the phone error once the field has been left (or on submit), not while typing.
+  const showPhoneError = errors.phone && (touched || (phoneBlurred && phone.trim() !== ""));
 
   const place = async () => {
     setTouched(true);
@@ -75,14 +75,12 @@ export function CheckoutView() {
     setPlacing(true);
     const res = await placeOrder({
       name,
-      phone: `92${phone.replace(/\D/g, "").replace(/^0/, "")}`,
-      method,
-      address,
+      phone: phoneFull ?? phone,
       date,
       slot,
       payment,
       notes,
-      lines: lines.map((l) => ({ slug: l.slug, sizeId: l.sizeId, flavourId: l.flavourId, mix: l.mix, eggless: l.eggless, message: l.message, qty: l.qty })),
+      lines: lines.map((l) => ({ slug: l.slug, sizeId: l.sizeId, flavourId: l.flavourId, mix: l.mix, message: l.message, qty: l.qty })),
     });
     if (!res.ok) {
       setPlacing(false);
@@ -114,44 +112,26 @@ export function CheckoutView() {
 
       <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_400px] md:gap-10">
         <div className="flex min-w-0 flex-col gap-5">
-          <Block n={1} title="Delivery or pickup">
-            <div className="grid grid-cols-2 gap-3">
-              {(
-                [
-                  ["delivery", Truck, "Delivery", subtotal >= settings.freeDeliveryOver ? "Free for this order" : `${rs(settings.deliveryFee)} · free over ${rs(settings.freeDeliveryOver)}`],
-                  ["pickup", Store, "Pickup", "From our kitchen · free"],
-                ] as const
-              ).map(([id, Icon, t, s]) => (
-                <Option key={id} group="method" selected={method === id} onClick={() => setMethod(id)}>
-                  <Icon className="size-5 shrink-0 text-forest-800" />
-                  <span className="flex-1">
-                    <span className="block text-[15px] font-semibold">{t}</span>
-                    <span className="block text-[12px] text-ink-2">{s}</span>
-                  </span>
-                </Option>
-              ))}
+          <Block n={1} title="Pickup">
+            <div className="flex items-start gap-3 rounded-2xl border-2 border-forest-800 bg-forest-50 p-4">
+              <Store className="mt-0.5 size-5 shrink-0 text-forest-800" />
+              <span className="flex-1">
+                <span className="block text-[15px] font-semibold">Pickup from our kitchen · free</span>
+                <span className="mt-0.5 block text-[13px] text-ink-2">
+                  {settings.pickupAddress ? (
+                    <>
+                      Address: <b className="text-ink">{settings.pickupAddress}</b>
+                    </>
+                  ) : (
+                    "We’ll share the exact address on WhatsApp when we confirm your order."
+                  )}
+                </span>
+              </span>
             </div>
-            <AnimatePresence initial={false}>
-              {method === "delivery" ? (
-                <motion.div key="d" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <Field label="Delivery address" error={touched && errors.address ? "Enter your full address" : ""} className="pt-4">
-                    <span className="relative block">
-                      <MapPin className="pointer-events-none absolute left-4 top-4 size-5 text-forest-800" />
-                      <textarea rows={2} value={address} onChange={(e) => setAddress(e.target.value)} placeholder="House, street, area and a landmark" className={inputCls(touched && errors.address, "resize-none py-3.5 pl-12")} />
-                    </span>
-                  </Field>
-                </motion.div>
-              ) : (
-                settings.pickupAddress && (
-                  <motion.p key="p" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden pt-4 text-[14px] text-ink-2">
-                    Pickup from: <b className="text-ink">{settings.pickupAddress}</b>
-                  </motion.p>
-                )
-              )}
-            </AnimatePresence>
+            <p className="mt-3 text-[13px] text-ink-2">We don’t deliver at the moment. Orders need at least a day, so the earliest pickup is tomorrow.</p>
           </Block>
 
-          <Block n={2} title={method === "delivery" ? "Delivery date & time" : "Pickup date & time"}>
+          <Block n={2} title="Pickup date & time">
             <div className="no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
               {!days &&
                 Array.from({ length: 7 }).map((_, i) => <span key={i} className="h-[78px] w-[72px] shrink-0 animate-pulse rounded-2xl bg-cream-200" />)}
@@ -198,14 +178,14 @@ export function CheckoutView() {
               <Field label="Full name" error={touched && errors.name ? "Enter your name" : ""}>
                 <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" autoComplete="name" className={inputCls(touched && errors.name)} />
               </Field>
-              <Field label="Phone" error={touched && errors.phone ? "Enter a valid phone number" : ""} hint="For delivery updates on WhatsApp">
-                <span className={clsx("flex h-[52px] overflow-hidden rounded-xl border bg-white focus-within:ring-2 focus-within:ring-forest-800/20", touched && errors.phone ? "border-berry-600" : "border-line-strong focus-within:border-forest-800")}>
+              <Field label="Mobile number" error={showPhoneError ? PK_MOBILE_ERROR : ""} hint="We’ll confirm your order on WhatsApp">
+                <span className={clsx("flex h-[52px] overflow-hidden rounded-xl border bg-white focus-within:ring-2 focus-within:ring-forest-800/20", showPhoneError ? "border-berry-600" : "border-line-strong focus-within:border-forest-800")}>
                   <span className="grid place-items-center bg-cream-100 px-3.5 font-semibold">+92</span>
-                  <input inputMode="tel" autoComplete="tel-national" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="300 1234567" className="w-full bg-transparent px-3.5 text-[15px] outline-none placeholder:text-ink-3" />
+                  <input inputMode="tel" autoComplete="tel-national" value={phone} maxLength={14} aria-invalid={showPhoneError} onBlur={() => setPhoneBlurred(true)} onChange={(e) => setPhone(e.target.value.replace(/[^\d\s-]/g, ""))} placeholder="300 1234567" className="w-full bg-transparent px-3.5 text-[15px] outline-none placeholder:text-ink-3" />
                 </span>
               </Field>
               <Field label="Note for the baker (optional)" className="sm:col-span-2">
-                <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="e.g. Please call before arriving" className={inputCls(false)} />
+                <input value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} placeholder="e.g. I’ll pick up a little after 5" className={inputCls(false)} />
               </Field>
             </div>
           </Block>
@@ -215,8 +195,8 @@ export function CheckoutView() {
               <Option group="pay" selected={payment === "cod"} onClick={() => setPayment("cod")}>
                 <Banknote className="size-5 shrink-0 text-forest-800" />
                 <span className="flex-1">
-                  <span className="block text-[15px] font-semibold">{method === "delivery" ? "Cash on delivery" : "Pay at pickup"}</span>
-                  <span className="block text-[12px] text-ink-2">Pay when you receive it</span>
+                  <span className="block text-[15px] font-semibold">Cash at pickup</span>
+                  <span className="block text-[12px] text-ink-2">Pay when you collect your order</span>
                 </span>
               </Option>
               <Option group="pay" selected={payment === "bank"} onClick={() => setPayment("bank")}>
@@ -254,7 +234,7 @@ export function CheckoutView() {
               <div className="my-5 h-px bg-forest-600" />
               <dl className="space-y-2 text-[15px]">
                 <div className="flex justify-between"><dt className="text-forest-100">Subtotal</dt><dd className="font-semibold">{rs(subtotal)}</dd></div>
-                <div className="flex justify-between"><dt className="text-forest-100">{method === "delivery" ? "Delivery" : "Pickup"}</dt><dd className="font-semibold"><AnimatedText value={delivery ? rs(delivery) : "Free"} /></dd></div>
+                <div className="flex justify-between"><dt className="text-forest-100">Pickup</dt><dd className="font-semibold">Free</dd></div>
               </dl>
               <div className="my-5 h-px bg-forest-600" />
               <div className="flex items-baseline justify-between">
@@ -272,7 +252,7 @@ export function CheckoutView() {
                 <PlaceButton placing={placing} total={total} onClick={place} disabled={!taking} light />
               </div>
               <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[13px] text-forest-100">
-                <Lock className="size-3.5" /> Free cancellation up to 24 hours before
+                <Lock className="size-3.5" /> Free cancellation up to 24 hours before pickup
               </p>
             </div>
           </Reveal>

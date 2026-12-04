@@ -104,16 +104,15 @@ export function ProductActiveToggle({ slug, initial }: { slug: string; initial: 
   );
 }
 
-export function StatusButtons({ code, method, status, paid, payment }: { code: string; method: "delivery" | "pickup"; status: OrderStatus; paid: boolean; payment: "cod" | "bank" }) {
-  const flow: OrderStatus[] = method === "delivery" ? ["Placed", "Confirmed", "Baking", "Ready", "Out for delivery", "Delivered"] : ["Placed", "Confirmed", "Baking", "Ready", "Delivered"];
+export function StatusButtons({ code, status, paid, payment }: { code: string; method?: "delivery" | "pickup"; status: OrderStatus; paid: boolean; payment: "cod" | "bank" }) {
+  const flow: OrderStatus[] = ["Placed", "Confirmed", "Baking", "Ready", "Picked up"];
   const i = flow.indexOf(status);
   const next = i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;
   const label: Partial<Record<OrderStatus, string>> = {
     Confirmed: "Confirm order",
     Baking: "Start baking",
-    Ready: "Mark ready",
-    "Out for delivery": "Out for delivery",
-    Delivered: method === "pickup" ? "Picked up" : "Mark delivered",
+    Ready: "Mark ready for pickup",
+    "Picked up": "Mark picked up",
   };
   return (
     <div className="flex flex-col gap-2">
@@ -134,7 +133,7 @@ export function StatusButtons({ code, method, status, paid, payment }: { code: s
           </ActionButton>
         )}
       </div>
-      {status !== "Cancelled" && status !== "Delivered" ? (
+      {status !== "Cancelled" && status !== "Picked up" ? (
         <ActionButton run={() => setOrderStatus(code, "Cancelled")} variant="danger" confirm="Cancel this order? The customer will see it as cancelled.">
           Cancel order
         </ActionButton>

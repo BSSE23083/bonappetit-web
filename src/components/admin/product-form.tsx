@@ -8,7 +8,7 @@ import { useRef, useState, useTransition } from "react";
 import { ChevronLeft, ImagePlus, Plus, Star, Trash2, X } from "lucide-react";
 import clsx from "clsx";
 import { deleteProduct, saveProduct } from "@/app/admin/actions";
-import type { Category, Flavour, Product, ProductImage, SizeOption } from "@/lib/data";
+import { OCCASIONS, type Category, type Flavour, type Product, type ProductImage, type SizeOption } from "@/lib/data";
 import { shrinkImage } from "@/lib/image-resize";
 import { Card, Field, inputCls } from "./ui";
 import { Toggle } from "./controls";
@@ -34,8 +34,7 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
     })),
   );
   const [flavourIds, setFlavourIds] = useState<string[]>(product?.flavourIds ?? flavours.filter((f) => f.kind === (initialCat === "cakes" ? "cake" : "brownie") && f.active !== false).map((f) => f.id));
-  const [eggless, setEggless] = useState(!!product?.eggless?.available || (isNew && initialCat === "cakes"));
-  const [egglessPrice, setEgglessPrice] = useState(String(product?.eggless?.price ?? 200));
+  const [occasions, setOccasions] = useState<string[]>(product?.occasions ?? []);
   const [message, setMessage] = useState(product?.messageOnCake ?? initialCat === "cakes");
   const [mixUpTo, setMixUpTo] = useState(String(product?.mixUpTo ?? ""));
   const [images, setImages] = useState<ProductImage[]>(product?.images ?? []);
@@ -73,8 +72,7 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
       fd.set("sort", sort);
       fd.set("sizes", JSON.stringify(sizes.map((s) => ({ id: s.id, label: s.label, serves: s.serves, available: s.available, price: Number(s.price) || 0 }))));
       fd.set("flavourIds", JSON.stringify(flavourIds.filter((id) => available.some((f) => f.id === id))));
-      fd.set("eggless", String(category === "cakes" && eggless));
-      fd.set("egglessPrice", egglessPrice);
+      fd.set("occasions", JSON.stringify(category === "cakes" ? occasions : []));
       fd.set("messageOnCake", String(category === "cakes" && message));
       fd.set("mixUpTo", category === "brownies" ? mixUpTo : "");
       fd.set("keepImages", JSON.stringify(images));
@@ -226,12 +224,26 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
               </Row>
               {category === "cakes" && (
                 <>
-                  <Row label="Eggless option" sub="Extra charge">
-                    <span className="relative w-24">
-                      <input value={egglessPrice} disabled={!eggless} inputMode="numeric" onChange={(e) => setEgglessPrice(e.target.value.replace(/\D/g, ""))} aria-label="Eggless price" className={`${inputCls} h-9 text-right`} />
-                    </span>
-                    <Toggle on={eggless} onChange={setEggless} label="Eggless" />
-                  </Row>
+                  <div>
+                    <p className="text-[14px] font-semibold">Occasions</p>
+                    <p className="text-[13px] text-ink-2">Where this cake shows up when customers shop by occasion</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {OCCASIONS.map((o) => {
+                        const on = occasions.includes(o.id);
+                        return (
+                          <button
+                            key={o.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => setOccasions((l) => (on ? l.filter((x) => x !== o.id) : [...l, o.id]))}
+                            className={clsx("h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors", on ? "border-forest-800 bg-forest-800 text-cream-50" : "border-line bg-white text-ink hover:border-line-strong")}
+                          >
+                            {o.short}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
                   <Row label="Message on cake" sub="Up to 30 characters, free">
                     <Toggle on={message} onChange={setMessage} label="Message on cake" />
                   </Row>

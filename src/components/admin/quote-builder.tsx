@@ -29,7 +29,6 @@ export function QuoteBuilder({
       { id: 1, label: "Decoration", amount: "" },
     ],
   );
-  const [delivery, setDelivery] = useState(String(initial?.delivery ?? defaults.delivery));
   const [advance, setAdvance] = useState(String(initial?.advancePercent ?? defaults.advancePercent));
   const [valid, setValid] = useState(String(initial?.validHours ?? 48));
   const [message, setMessage] = useState(initial?.message ?? "");
@@ -37,7 +36,7 @@ export function QuoteBuilder({
   const [pending, start] = useTransition();
   const locked = status === "Accepted" || status === "Cancelled";
 
-  const total = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0) + (Number(delivery) || 0);
+  const total = lines.reduce((s, l) => s + (Number(l.amount) || 0), 0);
   const adv = Math.round((total * (Number(advance) || 0)) / 100);
 
   const submit = () =>
@@ -45,7 +44,7 @@ export function QuoteBuilder({
       setMsg(null);
       const r = await sendQuote(code, {
         lines: lines.map((l) => ({ label: l.label, amount: Number(l.amount) || 0 })),
-        delivery: Number(delivery) || 0,
+        delivery: 0,
         advancePercent: Number(advance) || 0,
         validHours: Number(valid) || 48,
         message,
@@ -95,11 +94,7 @@ export function QuoteBuilder({
           <Plus className="size-4" /> Add line
         </button>
       )}
-      <div className="mt-4 grid grid-cols-3 gap-2">
-        <label className="text-[13px] font-semibold">
-          Delivery (Rs)
-          <input value={delivery} disabled={locked} inputMode="numeric" onChange={(e) => setDelivery(e.target.value.replace(/\D/g, ""))} className={`${inputCls} mt-1`} />
-        </label>
+      <div className="mt-4 grid grid-cols-2 gap-2">
         <label className="text-[13px] font-semibold">
           Advance %
           <input value={advance} disabled={locked} inputMode="numeric" onChange={(e) => setAdvance(e.target.value.replace(/\D/g, ""))} className={`${inputCls} mt-1`} />

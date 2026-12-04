@@ -7,24 +7,20 @@ import { ArrowRight, Cake, MessageSquareText, Upload } from "lucide-react";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
 import { Button, Sticker } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
-import type { Product } from "@/lib/data";
+import { OCCASIONS, type Product } from "@/lib/data";
 
-/* ---------------- What are you craving ---------------- */
-export function Cravings() {
-  const cards = [
-    { href: "/cakes", title: "Cakes", sub: "Sold by the pound, 1 to 4 lb", img: "/images/love-note.jpg", pos: "center" },
-    { href: "/brownies", title: "Brownies", sub: "Singles and gift boxes", img: "/images/brownie-box.png", pos: "50% 65%" },
-    { href: "/custom", title: "Custom cakes", sub: "Share a photo, get a quote", img: "/images/tiered-floral.jpg", pos: "center 30%" },
-  ];
+/* ---------------- What are we celebrating ---------------- */
+export function Occasions() {
+  const cards = OCCASIONS.map((o) => ({ href: `/cakes?occasion=${o.id}`, title: o.short, sub: o.note, img: o.image, pos: "center 40%" }));
   return (
     <section className="bg-forest-800">
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-12 md:px-6 md:pb-24 md:pt-16">
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
             <Reveal>
-              <Sticker tone="rose" className="bg-transparent px-0 text-rose-300">Pick your treat</Sticker>
+              <Sticker tone="rose" className="bg-transparent px-0 text-rose-300">Shop by occasion</Sticker>
             </Reveal>
-            <SplitHeading text="What are you craving?" className="display-lg mt-3 text-[38px] text-cream-50 md:text-[56px]" />
+            <SplitHeading text="What are we celebrating?" className="display-lg mt-3 text-[38px] text-cream-50 md:text-[56px]" />
           </div>
           <Reveal delay={0.2} className="hidden md:block">
             <Link href="/cakes" className="group inline-flex items-center gap-2 text-[16px] font-semibold text-cream-50">
@@ -34,16 +30,16 @@ export function Cravings() {
           </Reveal>
         </div>
 
-        <Stagger className="mt-8 grid grid-cols-2 gap-3.5 md:mt-12 md:grid-cols-3 md:gap-6" gap={0.12}>
-          {cards.map((c, i) => (
-            <StaggerItem key={c.title} className={i === 2 ? "col-span-2 md:col-span-1" : ""}>
+        <Stagger className="mt-8 grid grid-cols-2 gap-3.5 md:mt-12 md:grid-cols-3 md:gap-6" gap={0.1}>
+          {cards.map((c) => (
+            <StaggerItem key={c.title}>
               <Link href={c.href} className="group block">
                 <motion.div
                   whileHover={{ y: -8 }}
                   transition={{ type: "spring", stiffness: 280, damping: 20 }}
                   className="rounded-[22px] border-2 border-rose-300 bg-white p-2 transition-shadow duration-500 group-hover:shadow-[0_28px_50px_-24px_rgb(0_0_0/0.55)] md:rounded-[28px] md:p-3"
                 >
-                  <div className={`relative overflow-hidden rounded-[16px] md:rounded-[20px] ${i === 2 ? "aspect-[2/1] md:aspect-[6/5]" : "aspect-[6/5]"}`}>
+                  <div className="relative aspect-[6/5] overflow-hidden rounded-[16px] md:rounded-[20px]">
                     <Image
                       src={c.img}
                       alt={c.title}
@@ -110,7 +106,7 @@ export function Favourites({ products }: { products: Product[] }) {
 export function CustomSteps() {
   const steps = [
     { n: "Step 1", t: "Show us", d: "Upload a photo or describe your dream cake.", icon: Upload, dark: false, rot: -2 },
-    { n: "Step 2", t: "Get a quote", d: "We reply within 24 hours with a price and any questions.", icon: MessageSquareText, dark: true, rot: 1.5 },
+    { n: "Step 2", t: "We contact you", d: "Our team will contact you within 24 hours with a price and any questions.", icon: MessageSquareText, dark: true, rot: 1.5 },
     { n: "Step 3", t: "We bake it", d: "Pay 50% to book your date. We handle the rest.", icon: Cake, dark: false, rot: -1 },
   ];
   return (
@@ -126,7 +122,7 @@ export function CustomSteps() {
           />
           <Reveal delay={0.15}>
             <p className="mt-5 max-w-[440px] text-[16px] leading-relaxed text-ink-2 md:text-[18px]">
-              Send us a photo or describe your idea. We’ll reply within 24 hours with a price and book your date.
+              Send us a photo or describe your idea. Our team will contact you within 24 hours with a price and book your date.
             </p>
           </Reveal>
           <Reveal delay={0.25} className="mt-7">

@@ -37,7 +37,7 @@ export function Hero() {
             transition={{ duration: 0.8, ease: EASE, delay: 0.55 }}
             className="mt-5 max-w-[500px] text-[16px] leading-relaxed text-forest-900 md:text-[18px]"
           >
-            Cakes sold by the pound, fudgy brownie boxes and custom creations, baked fresh in our home kitchen for every
+            Cakes by the pound, walnut &amp; cranberry brownies and custom creations, baked fresh in our home kitchen for every
             celebration.
           </motion.p>
           <motion.div
@@ -60,8 +60,8 @@ export function Hero() {
             className="mt-8 hidden flex-wrap gap-6 md:flex"
           >
             {[
-              [Clock, "Next-day delivery"],
-              [Cake, "Eggless options"],
+              [Clock, "Ready from tomorrow"],
+              [Cake, "Baked to order"],
               [Sparkles, "Custom designs"],
             ].map(([Icon, label]) => {
               const I = Icon as typeof Clock;
@@ -138,7 +138,7 @@ export function Hero() {
               className="rounded-[18px] bg-forest-900 px-4 py-2.5 text-center text-cream-50 shadow-lg md:rounded-[20px] md:px-5 md:py-3.5"
             >
               <span className="sticker block text-[10px] text-rose-300 md:text-[12px]">from</span>
-              <span className="block text-[17px] font-bold md:text-[24px]">Rs 1,800</span>
+              <span className="block text-[17px] font-bold md:text-[24px]">Rs 2,700</span>
             </motion.div>
           </motion.div>
         </div>

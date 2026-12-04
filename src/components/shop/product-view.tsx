@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useState } from "react";
-import { Calendar, Check, ChevronDown, Clock, Gift, Heart, ShoppingBag, Truck, Users } from "lucide-react";
+import { Calendar, Check, ChevronDown, Clock, Gift, Heart, ShoppingBag, Store, Users } from "lucide-react";
 import clsx from "clsx";
 import { ProductCard, ProductImage } from "@/components/product-card";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
@@ -26,14 +26,13 @@ function defaultMix(product: Product, flavours: Flavour[], pieces: number): Reco
 
 export function ProductView({ product, related }: { product: Product; related: Product[] }) {
   const { add } = useCart();
-  const { settings, cutoff, flavoursFor } = useStore();
+  const { settings, flavoursFor } = useStore();
   const isBox = !!product.mixUpTo;
   const flavours = flavoursFor(product.flavourIds);
   const available = product.sizes.filter((s) => s.available !== false);
   const [img, setImg] = useState(0);
   const [sizeId, setSizeId] = useState((available[Math.min(1, available.length - 1)] ?? product.sizes[0]).id);
   const [flavourId, setFlavourId] = useState(flavours[0]?.id);
-  const [eggless, setEggless] = useState(false);
   const [message, setMessage] = useState("");
   const [qty, setQty] = useState(1);
   const [state, setState] = useState<"idle" | "adding" | "added">("idle");
@@ -52,7 +51,7 @@ export function ProductView({ product, related }: { product: Product; related: P
   const flavour = flavours.find((f) => f.id === flavourId);
   const filled = Object.values(mix).reduce((a, b) => a + b, 0);
   const mixCount = Object.values(mix).filter((v) => v > 0).length;
-  const unit = size.price + (isBox ? 0 : flavour?.surcharge ?? 0) + (eggless ? product.eggless?.price ?? 0 : 0);
+  const unit = size.price + (isBox ? 0 : flavour?.surcharge ?? 0);
   const total = unit * qty;
   const canAdd = !isBox || filled === pieces;
 
@@ -76,7 +75,6 @@ export function ProductView({ product, related }: { product: Product; related: P
                 .map(([id, v]) => `${flavours.find((f) => f.id === id)?.name} ×${v}`)
                 .join(", ")
             : flavour?.name,
-          eggless,
           message: message.trim() || (isBox && gift ? "Gift note" : undefined),
           unitPrice: unit,
         },
@@ -87,9 +85,18 @@ export function ProductView({ product, related }: { product: Product; related: P
     }, 450);
   };
 
+  // Classic first, then Seasonal, then Signature (+ surcharge).
+  const flavourGroups = [
+    { tag: "", title: "Classic", note: "" },
+    { tag: "Seasonal", title: "Seasonal", note: "While in season" },
+    { tag: "Signature", title: "Signature", note: flavours.find((f) => f.tag === "Signature" && f.surcharge) ? `+ ${rs(flavours.find((f) => f.tag === "Signature")!.surcharge)}` : "" },
+  ]
+    .map((g) => ({ ...g, items: flavours.filter((f) => (f.tag || "") === g.tag) }))
+    .filter((g) => g.items.length);
+
   return (
     <>
-      <section className="mx-auto max-w-[1200px] md:px-6 md:pt-6">
+      <section className="mx-auto max-w-[1200px] pb-4 md:px-6 md:pb-20 md:pt-6">
         <p className="hidden text-[13px] text-ink-2 md:block">
           <Link href="/" className="hover:underline">Home</Link> /{" "}
           <Link href={`/${product.category}`} className="capitalize hover:underline">{product.category}</Link> / {product.name}
@@ -162,7 +169,7 @@ export function ProductView({ product, related }: { product: Product; related: P
             </Reveal>
 
             {/* Size */}
-            <Block title={isBox ? "Box size" : "Choose your size"} sub={isBox ? undefined : "Priced by the pound."}>
+            <Block title={product.category === "cakes" ? "Choose your size" : "Box size"} sub={product.category === "cakes" ? "Priced by the pound." : undefined}>
               <div className="grid gap-2.5" style={{ gridTemplateColumns: `repeat(${Math.min(product.sizes.length, 4)}, minmax(0,1fr))` }}>
                 {product.sizes.map((s) => {
                   const on = s.id === sizeId;
@@ -200,10 +207,16 @@ export function ProductView({ product, related }: { product: Product; related: P
             </Block>
 
             {/* Flavour */}
-            {!isBox && (
+            {!isBox && flavours.length > 0 && (
               <Block title="Choose a flavour" sub="The design stays the same, the flavour is yours.">
+                {flavourGroups.map((g) => (
+                <div key={g.title} className="mt-4 first:mt-0">
+                <p className="mb-2 flex items-baseline gap-2 text-[13px] font-bold uppercase tracking-wide text-forest-800">
+                  {g.title}
+                  {g.note && <span className="text-[12px] font-semibold normal-case tracking-normal text-berry-600">{g.note}</span>}
+                </p>
                 <div className="grid gap-2.5 sm:grid-cols-2">
-                  {flavours.map((f) => {
+                  {g.items.map((f) => {
                     const on = f.id === flavourId;
                     return (
                       <motion.button
@@ -222,7 +235,10 @@ export function ProductView({ product, related }: { product: Product; related: P
                         <span className="relative size-7 shrink-0 rounded-full ring-1 ring-black/5" style={{ background: f.swatch }} />
                         <span className="relative flex-1">
                           <span className="block text-[15px] font-semibold">{f.name}</span>
-                          <span className="block text-[13px] text-ink-2">{f.surcharge ? `+ ${rs(f.surcharge)}` : f.note}</span>
+                          <span className="block text-[13px] text-ink-2">
+                            {f.note}
+                            {f.surcharge ? <b className="font-semibold text-ink"> · + {rs(f.surcharge)}</b> : null}
+                          </span>
                         </span>
                         <span className={clsx("relative grid size-[22px] place-items-center rounded-full border-2 transition-colors", on ? "border-forest-800 bg-forest-800" : "border-line-strong bg-white")}>
                           {on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }}><Check className="size-3 text-cream-50" strokeWidth={3.5} /></motion.span>}
@@ -231,6 +247,8 @@ export function ProductView({ product, related }: { product: Product; related: P
                     );
                   })}
                 </div>
+                </div>
+                ))}
               </Block>
             )}
 
@@ -272,15 +290,6 @@ export function ProductView({ product, related }: { product: Product; related: P
             )}
 
             {/* Personalise */}
-            {product.eggless?.available && (
-              <div className="mt-6 flex items-center gap-4 rounded-[16px] border border-line bg-white p-4">
-                <div className="flex-1">
-                  <p className="text-[15px] font-semibold">Make it eggless</p>
-                  <p className="text-[13px] text-ink-2">+ {rs(product.eggless.price)}</p>
-                </div>
-                <Switch checked={eggless} onChange={setEggless} label="Make it eggless" />
-              </div>
-            )}
             {isBox && (
               <div className="mt-6 flex items-center gap-4 rounded-[16px] border border-line bg-white p-4">
                 <Gift className="size-5 text-forest-800" />
@@ -309,7 +318,7 @@ export function ProductView({ product, related }: { product: Product; related: P
               <div className="flex items-start gap-3 self-start rounded-xl bg-cream-100 p-4 sm:mt-7">
                 <Calendar className="mt-0.5 size-5 shrink-0 text-forest-800" />
                 <p className="text-[14px] text-ink-2">
-                  You’ll pick your delivery date at checkout. Earliest is tomorrow if you order by <b className="text-ink">{cutoff}</b>.
+                  Pickup only. You’ll pick your pickup date at checkout. The earliest is <b className="text-ink">tomorrow</b>.
                 </p>
               </div>
             </div>
@@ -320,15 +329,15 @@ export function ProductView({ product, related }: { product: Product; related: P
               <AddButton state={state} canAdd={canAdd} total={total} onAdd={onAdd} />
             </div>
             <div className="mt-5 hidden gap-6 rounded-[16px] bg-cream-100 p-4 md:flex">
-              <Info icon={Truck} a={`Delivery ${rs(settings.deliveryFee)}`} b={`Free over ${rs(settings.freeDeliveryOver)}`} />
-              <Info icon={Clock} a={`Order by ${cutoff}`} b="for next-day delivery" />
+              <Info icon={Store} a="Pickup only" b={settings.pickupAddress ? settings.pickupAddress : "Address shared on WhatsApp"} />
+              <Info icon={Clock} a="Ready from tomorrow" b="Baked fresh to order" />
             </div>
 
             <Accordion
               items={[
-                ["Ingredients & allergens", "Made with flour, butter, sugar, eggs (unless eggless), dairy and cocoa. Our kitchen also handles nuts."],
+                ["Ingredients & allergens", "Made with flour, butter, sugar, eggs, dairy and cocoa. Our kitchen also handles nuts."],
                 ["Storage & care", "Keep refrigerated. Take out 20 minutes before serving. Best enjoyed within 2 days."],
-                ["Delivery & pickup", `Delivered chilled in our signature green box. Order by ${cutoff} for next-day delivery, or pick up by appointment.`],
+                ["Pickup", "Pickup only, no delivery. Orders need at least a day, so the earliest pickup is tomorrow. Your cake is packed chilled in our signature green box."],
               ]}
             />
           </div>
@@ -374,7 +383,7 @@ function Block({ title, sub, children }: { title: string; sub?: string; children
   );
 }
 
-function Info({ icon: Icon, a, b }: { icon: typeof Truck; a: string; b: string }) {
+function Info({ icon: Icon, a, b }: { icon: typeof Store; a: string; b: string }) {
   return (
     <div className="flex flex-1 items-center gap-3">
       <Icon className="size-5 text-forest-800" />
