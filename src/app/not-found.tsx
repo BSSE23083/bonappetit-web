@@ -1,0 +1,19 @@
+import { Button } from "@/components/ui/button";
+
+export default function NotFound() {
+  return (
+    <section className="mx-auto flex min-h-[70vh] max-w-[520px] flex-col items-center justify-center px-6 pb-24 text-center">
+      <p className="sticker text-berry-600">404</p>
+      <h1 className="display-lg mt-3 text-[44px] text-forest-900">This page crumbled</h1>
+      <p className="mt-3 text-[16px] text-ink-2">We couldn’t find what you were looking for. Let’s get you back to something sweet.</p>
+      <div className="mt-7 flex gap-3">
+        <Button href="/" arrow>
+          Home
+        </Button>
+        <Button href="/cakes" variant="secondary">
+          Cakes
+        </Button>
+      </div>
+    </section>
+  );
+}

@@ -1,36 +1,49 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Bon Appétit — home bakery shop
 
-## Getting Started
+Customer website + baker panel (admin) + database for Bon Appétit.
+Built with Next.js 16, Tailwind CSS 4, Motion, Drizzle ORM and Postgres.
 
-First, run the development server:
+- **Customer site:** browse cakes (priced by size in lb, flavour as an option) and brownies, cart, checkout with real delivery dates and time slots, order tracking, custom-cake requests with reference photos, and quote accept/decline.
+- **Baker panel (`/admin`):** dashboard, orders (status flow, paid, WhatsApp, print ticket), custom requests and a quote builder, products (photos, sizes, flavours, eggless, sold-out sizes), flavours, availability calendar (daily cake limits, closed days), and shop settings.
+
+## Run it on your laptop
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open http://localhost:3000. The admin panel is at http://localhost:3000/admin.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- **Dev login:** `admin@bonappetit.local` / `bakery123` (only works when `ADMIN_*` is not set and you are not in production).
+- **Local database:** no setup needed. An embedded Postgres (PGlite) is created in `./.data/pglite` and filled with starter products and flavours on first run. Delete the `.data` folder to start fresh.
+- **Local uploads:** photos are saved to `public/uploads`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Useful scripts
 
-## Learn More
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server |
+| `npm run build` / `npm start` | Production build / server |
+| `npm run lint` / `npm run typecheck` | Checks |
+| `npm run db:setup` | Creates tables and starter data in the database from `DATABASE_URL` (or the local one) |
+| `npm run db:generate` | After editing `src/db/schema.ts`, generates a new migration in `/drizzle` |
 
-To learn more about Next.js, take a look at the following resources:
+## Deploying
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+See **[DEPLOY.md](DEPLOY.md)**.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Where things live
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/app/(shop)/        customer pages (home, cakes, brownies, custom, cart, checkout, order, request, account, contact)
+src/app/admin/         baker panel; login is outside the (panel) group
+src/app/actions/       customer server actions (place order, custom request, quote reply, tracking)
+src/app/admin/actions.ts  admin server actions (all protected by requireAdmin)
+src/db/                schema, connection, starter data
+src/lib/               pricing, dates, availability, auth, uploads, queries
+src/components/        UI (shop, cart, custom, admin, motion)
+drizzle/               SQL migrations
+scripts/db-setup.ts    migrate + seed
+src/proxy.ts           sends signed-out visitors from /admin to the login page
+```

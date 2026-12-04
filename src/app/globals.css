@@ -1,26 +1,148 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ------------------------------------------------------------------
+   Bon Appétit design tokens (mirrors the Figma variables)
+------------------------------------------------------------------- */
+@theme {
+  --color-forest-900: #173b35;
+  --color-forest-800: #1f4a43;
+  --color-forest-600: #2f6b60;
+  --color-forest-100: #dce8e3;
+  --color-forest-50: #eef4f1;
+
+  --color-cream-50: #fbf6ec;
+  --color-cream-100: #f6ead3;
+  --color-cream-200: #eadbbe;
+
+  --color-rose-400: #c98f88;
+  --color-rose-300: #d9a9a3;
+  --color-rose-100: #f4e2de;
+
+  --color-berry-600: #b3303d;
+  --color-berry-50: #fbe9ea;
+
+  --color-ink: #2a1c17;
+  --color-ink-2: #6a5850;
+  --color-ink-3: #8c7a71;
+  --color-line: #e8dcc6;
+  --color-line-strong: #cdbb9c;
+
+  --color-success: #2e7d4f;
+  --color-success-bg: #e3f2e8;
+  --color-warning: #9a6212;
+  --color-warning-bg: #fbefd9;
+  --color-info: #2d5e8c;
+  --color-info-bg: #e2ecf6;
+
+  --font-display: var(--font-fraunces), Georgia, serif;
+  --font-sans: var(--font-dmsans), system-ui, sans-serif;
+
+  --shadow-card: 0 2px 8px rgb(42 28 23 / 0.06), 0 8px 24px -4px rgb(42 28 23 / 0.05);
+  --shadow-lift: 0 10px 30px -8px rgb(23 59 53 / 0.25);
+  --shadow-sheet: 0 -4px 24px rgb(42 28 23 / 0.12);
+
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-cream-50);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-cream-50);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Lenis smooth scroll */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+::selection {
+  background: var(--color-rose-300);
+  color: var(--color-forest-900);
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-rose-400);
+  outline-offset: 3px;
+  border-radius: 12px;
+}
+
+/* Display type helpers */
+.font-display {
+  font-family: var(--font-display);
+  font-variation-settings: "SOFT" 50, "WONK" 0;
+}
+.display-xl {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 0.95;
+}
+.display-lg {
+  font-family: var(--font-display);
+  font-weight: 900;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+.sticker {
+  font-family: var(--font-sans);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Button shine sweep */
+.btn-shine {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.btn-shine::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgb(255 255 255 / 0.28) 45%,
+    transparent 70%
+  );
+  transform: translateX(-120%);
+  transition: transform 0.8s var(--ease-out-soft);
+  z-index: -1;
+  pointer-events: none;
+}
+.btn-shine:hover::after {
+  transform: translateX(120%);
+}
+
+/* Hide scrollbars on horizontal rails */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
