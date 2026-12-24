@@ -146,16 +146,16 @@ input[type="date"]::-webkit-date-and-time-value {
   position: absolute;
   left: 50%;
   top: 50%;
-  aspect-ratio: 2240 / 1260;
-  width: max(100vw, calc(100lvh * 2240 / 1260));
+  aspect-ratio: 2800 / 1576;
+  width: max(100vw, calc(100lvh * 2800 / 1576));
   transform: translate(-50%, -50%);
 }
 .intro-cake {
   position: absolute;
   left: 30%;
-  top: 25.714%;
+  top: 25.635%;
   width: 40%;
-  height: 58.413%;
+  height: 58.376%;
   /* Soft edges, so the moving part melts into the still background */
   mask-image: linear-gradient(to right, transparent, #000 2.5%, #000 97.5%, transparent),
     linear-gradient(to bottom, transparent, #000 3%, #000 95%, transparent);
@@ -163,14 +163,14 @@ input[type="date"]::-webkit-date-and-time-value {
 }
 @media (max-aspect-ratio: 4/5) {
   .intro-scene {
-    aspect-ratio: 900 / 1950;
-    width: max(100vw, calc(100lvh * 900 / 1950));
+    aspect-ratio: 1284 / 2782;
+    width: max(100vw, calc(100lvh * 1284 / 2782));
   }
   .intro-cake {
-    left: 6.444%;
-    top: 35.692%;
-    width: 87.111%;
-    height: 33.026%;
+    left: 6.386%;
+    top: 35.658%;
+    width: 87.227%;
+    height: 33.07%;
   }
 }
 .intro-hint::after {
@@ -189,30 +189,13 @@ input[type="date"]::-webkit-date-and-time-value {
   }
 }
 
-/* Ticker strip and mascot: CSS animations keep running smoothly while the page scrolls */
+/* Ticker strip: a CSS animation keeps running smoothly while the page scrolls */
 .ticker {
   animation: ticker 24s linear infinite;
 }
 @keyframes ticker {
   to {
     transform: translate3d(-50%, 0, 0);
-  }
-}
-.mascot-sway {
-  animation: mascot-sway 4.6s ease-in-out infinite;
-}
-@keyframes mascot-sway {
-  0%,
-  26%,
-  52%,
-  100% {
-    transform: rotate(0deg);
-  }
-  13% {
-    transform: rotate(-6deg);
-  }
-  39% {
-    transform: rotate(-4deg);
   }
 }
 

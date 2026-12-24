@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
 import { Sticker } from "@/components/ui/button";
 import { Chip } from "@/components/ui/controls";
-import { OrderButtons } from "@/components/order-buttons";
+import { HowToOrder, OrderButtons, OrderHint } from "@/components/order-buttons";
 import { CUSTOM_GALLERY, baseCakePrice, rs } from "@/lib/data";
 import { useStore } from "@/lib/store";
 import { earliestCustomDate, prettyDate as fmtDate } from "@/lib/dates";
@@ -128,6 +128,7 @@ export function CustomRequest() {
 
       <section className="mx-auto grid max-w-[1200px] gap-6 px-5 pb-40 pt-8 md:grid-cols-[1fr_380px] md:gap-10 md:px-6 md:pb-24 md:pt-12">
         <div className="flex min-w-0 flex-col gap-5">
+          <HowToOrder />
           {/* 1 */}
           <Step n={1} title="Show us your idea" sub="Describe it, or pick up to 3 cakes we’ve made before. You can send your own photos in the WhatsApp chat." invalid={touched && !!errors.idea}>
             <div className="no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
@@ -323,6 +324,7 @@ export function CustomRequest() {
                 Your request opens in WhatsApp, already typed out. Press send, add your photos, and our team will reply within {SETTINGS.quoteHours} hours with a price.
               </p>
               <div className="mt-5 hidden md:block">
+                <OrderHint className="mb-3 text-[14px] text-cream-50" />
                 <OrderButtons text={text} check={check} label="Send on WhatsApp" />
               </div>
             </div>
@@ -331,6 +333,7 @@ export function CustomRequest() {
       </section>
 
       <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white px-5 py-3 md:hidden">
+        <OrderHint className="mb-2 text-[13px] text-forest-900" />
         <OrderButtons text={text} check={check} compact />
       </div>
     </>

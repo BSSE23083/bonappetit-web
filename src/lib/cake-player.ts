@@ -7,16 +7,18 @@ type Motion = { grid: [number, number]; scale: number; frame: [number, number]; 
 type Surface<T> = {
   upload: (img: ImageBitmap) => T;
   free: (t: T) => void;
-  /** Between a and b: t is how far (0–1), turn the angle from a to b. */
-  draw: (a: T, b: T, t: number, turn: number) => void;
+  /** Between a and b: t is how far (0–1), turn the angle from a to b. Rough pairs are mixed all the way across. */
+  draw: (a: T, b: T, t: number, turn: number, rough: boolean) => void;
 };
 
 const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
-varying vec2 v;uniform sampler2D a,b,f;uniform float t,turn,scale;uniform vec2 size;
+varying vec2 v;uniform sampler2D a,b,f;uniform float t,turn,scale,mixing;uniform vec2 size;
 void main(){
   vec2 m=(texture2D(f,v).ra*255.-128.)/scale*turn/size;
-  gl_FragColor=vec4(mix(texture2D(a,v-m*t).rgb,texture2D(b,v+m*(1.-t)).rgb,t),1.);
+  // Both frames are moved to the same spot, so one alone will do; mixing is kept short because it softens the picture.
+  float k=clamp((t-.5)*mixing+.5,0.,1.);
+  gl_FragColor=vec4(mix(texture2D(a,v-m*t).rgb,texture2D(b,v+m*(1.-t)).rgb,k),1.);
 }`;
 
 function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLTexture> | null {
@@ -57,22 +59,33 @@ function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLText
   gl.uniform2f(at("size"), ...motion.frame);
   const uT = at("t");
   const uTurn = at("turn");
+  const uMixing = at("mixing");
 
+  /** Used textures are kept for the next frames: asking for new memory each time is slow. */
+  const spare: WebGLTexture[] = [];
   return {
     upload(img) {
-      const tex = texture(3);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      let tex = spare.pop();
+      if (tex) {
+        gl.activeTexture(gl.TEXTURE3);
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      } else {
+        tex = texture(3);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      }
       img.close();
       return tex;
     },
-    free: (tex) => gl.deleteTexture(tex),
-    draw(a, b, t, turn) {
+    free: (tex) => void spare.push(tex),
+    draw(a, b, t, turn, rough) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, a);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, b);
       gl.uniform1f(uT, t);
       gl.uniform1f(uTurn, turn);
+      gl.uniform1f(uMixing, rough ? 1 : 2.5);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     },
   };
@@ -92,16 +105,30 @@ function flatSurface(ctx: CanvasRenderingContext2D): Surface<ImageBitmap> {
   };
 }
 
-/** Frames kept ready around the current one, and evenly spread ones kept for fast scrolling. */
-const NEAR = 6;
-const ANCHOR = 8;
+/** Frames kept ready around the current one, and evenly spread ones kept for fast scrolling.
+    Each takes 4 MB of graphics memory, so not too many. */
+const NEAR = 5;
+const ANCHOR = 16;
 /** Largest turn that can be bridged cleanly; beyond it the nearest frame is shown. */
 const MAX_TURN = 4.5;
 
+/** Neighbouring frames further apart than this no longer line up exactly. */
+const ROUGH_TURN = 1.3;
+/** Video frames followed by a small jump in the video itself. */
+const JUMPS = new Set([127]);
+
 export type CakePlayer = { seek: (share: number) => void; stop: () => void };
 
-/** Plays public/intro/<scene> on the canvas. seek(0–1) sets how far the cake has turned. */
-export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: number; h: number }, saveData: boolean): CakePlayer {
+/** Plays public/intro/<scene> on the canvas. seek(0–1) sets how far the cake has turned.
+    Works on the page and in a worker (see cake-stage.ts), so nothing here may touch the document. */
+export function playCake(
+  target: HTMLCanvasElement | OffscreenCanvas,
+  scene: string,
+  size: { w: number; h: number },
+  saveData: boolean,
+  origin: string,
+): CakePlayer {
+  const canvas = target as HTMLCanvasElement;
   let alive = true;
   let raf = 0;
   let share = 0;
@@ -109,7 +136,7 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
   let clear = () => {};
 
   const run = async () => {
-    const motion: Motion = await (await fetch("/intro/motion.json")).json();
+    const motion: Motion = await (await fetch(`${origin}/intro/motion.json`)).json();
     if (!alive) return;
     canvas.width = size.w;
     canvas.height = size.h;
@@ -154,15 +181,29 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
       return lo;
     };
 
-    const prepare = (k: number) => {
+    /** Frames per second going by. The faster, the fewer are used: in-between drawing bridges the rest. */
+    let speed = 0;
+    let seen = 0;
+    const prepare = (k: number, dt: number) => {
+      speed += ((Math.abs(k - seen) * 1000) / dt - speed) * 0.15;
+      seen = k;
+      const step = speed > 70 ? 4 : speed > 30 ? 2 : 1;
+      const keep = step > 1 ? step * 3 + 1 : NEAR + 2;
       for (const i of ready.keys()) {
-        if (Math.abs(i - k) > NEAR + 3 && i % ANCHOR) {
+        if (Math.abs(i - k) > keep && i % ANCHOR) {
           surface.free(ready.get(i));
           ready.delete(i);
         }
       }
+      for (const [i, img] of waiting) {
+        if (Math.abs(i - k) > keep && i % ANCHOR) {
+          img.close();
+          waiting.delete(i);
+        }
+      }
       const want: number[] = [];
-      for (let d = 0; d <= NEAR; d++) want.push(k + 1 + d, k - d);
+      const base = k - (k % step);
+      for (let d = 0; d <= (step > 1 ? 1 : NEAR); d++) want.push(base + step * (1 + d), base - step * d);
       for (let i = 0; i <= last; i += ANCHOR) want.push(i);
       for (const i of want) {
         if (decoding.size >= 4) return;
@@ -199,13 +240,13 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
       // Ease towards the scroll position, which itself moves in small steps.
       const dt = before ? Math.min(50, now - before) : 16;
       angle += (target - angle) * (1 - Math.exp(-dt / 70));
-      const moving = Math.abs(target - angle) > 0.002;
-      if (!moving) angle = target;
+      const moving = Math.abs(target - angle) > 0.002 || speed > 1;
+      if (Math.abs(target - angle) <= 0.002) angle = target;
       before = moving ? now : 0;
 
       const k = indexAt(angle);
       uploadNext(k);
-      prepare(k);
+      prepare(k, dt);
       let a = k;
       let b = k + 1;
       while (a >= 0 && !ready.has(a)) a--;
@@ -217,7 +258,8 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
         let t = turn ? Math.min(1, Math.max(0, (angle - angles[a]) / turn)) : 0;
         if (turn > MAX_TURN) t = Math.round(t);
         const key = `${a} ${b} ${t.toFixed(4)}`;
-        if (key !== shown) surface.draw(ready.get(a), ready.get(b), t, turn);
+        const rough = turn > ROUGH_TURN || JUMPS.has(ids[a]);
+        if (key !== shown) surface.draw(ready.get(a), ready.get(b), t, turn, rough);
         shown = key;
       }
       if (moving || waiting.size) wake();
@@ -234,7 +276,7 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
       const i = queue.shift();
       if (i === undefined || !alive) return;
       try {
-        const res = await fetch(`/intro/${scene}/${String(ids[i]).padStart(3, "0")}.webp`);
+        const res = await fetch(`${origin}/intro/${scene}/${String(ids[i]).padStart(3, "0")}.webp`);
         if (res.ok) blobs[i] = await res.blob();
         wake();
       } catch {

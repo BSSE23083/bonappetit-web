@@ -108,3 +108,42 @@ export function OrderButtons({
     </div>
   );
 }
+
+function useOrderApps() {
+  const { settings } = useStore();
+  return { open: settings.takingOrders !== false, apps: settings.instagram ? "WhatsApp or Instagram" : "WhatsApp" };
+}
+
+/** Top of an order form: tells customers to fill it in before pressing a button. */
+export function HowToOrder({ className }: { className?: string }) {
+  const { open, apps } = useOrderApps();
+  if (!open) return null;
+  const steps = [
+    ["Fill in your details", "Make your choices below and pick a date."],
+    [`Tap ${apps}`, "We write the order message for you."],
+    ["Send the message", apps === "WhatsApp" ? "It’s already typed, just press send." : "On WhatsApp just press send. On Instagram, paste it first."],
+  ];
+  return (
+    <div className={clsx("rounded-[20px] border border-rose-300 bg-rose-100 p-5", className)}>
+      <h2 className="text-[17px] font-bold text-forest-900">How to order</h2>
+      <ol className="mt-3 space-y-3">
+        {steps.map(([title, sub], i) => (
+          <li key={title} className="flex gap-3">
+            <span className="grid size-7 shrink-0 place-items-center rounded-full bg-forest-800 text-[14px] font-bold text-cream-50">{i + 1}</span>
+            <span>
+              <span className="block text-[15px] font-semibold leading-7 text-forest-900">{title}</span>
+              <span className="block text-[14px] text-ink-2">{sub}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/** One-line reminder right above the order buttons. */
+export function OrderHint({ className }: { className?: string }) {
+  const { open, apps } = useOrderApps();
+  if (!open) return null;
+  return <p className={clsx("text-center font-semibold", className)}>Fill in the details first, then tap {apps}.</p>;
+}

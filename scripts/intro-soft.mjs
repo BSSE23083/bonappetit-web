@@ -7,8 +7,8 @@
 import sharp from "sharp";
 
 // x,y: where the frames sit in the scene (.intro-cake in globals.css). k: scene pixels per screen pixel.
-const SCENES = { wide: { x: 672, y: 324, k: 1.4 }, tall: { x: 58, y: 696, k: 2.31 } };
-const LEVELS = { soft: { blur: 8, shrink: 2 }, blur: { blur: 32, shrink: 4 } };
+const SCENES = { wide: { x: 840, y: 404, k: 1.75 }, tall: { x: 82, y: 992, k: 3.3 } };
+const LEVELS = { soft: { blur: 8, shrink: 2.5 }, blur: { blur: 32, shrink: 5 } };
 
 for (const [name, sc] of Object.entries(SCENES)) {
   const dir = `public/intro/${name}`;

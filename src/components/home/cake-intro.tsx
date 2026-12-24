@@ -2,15 +2,13 @@
 
 import { animate, motion, useMotionValue, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { useEffect, useRef } from "react";
-import { playCake, type CakePlayer } from "@/lib/cake-player";
+import type { CakePlayer } from "@/lib/cake-player";
+import { mountCake } from "@/lib/cake-stage";
 import { useIntro } from "@/lib/intro";
 
 /* Made by scripts/intro-frames.mjs. Only the box around the cake is animated;
    the rest of the scene is one still picture (see .intro-scene in globals.css). */
-const SCENES = {
-  wide: { w: 896, h: 736 },
-  tall: { w: 784, h: 644 },
-};
+const FRAME = { w: 1120, h: 920 };
 const TALL = "(max-aspect-ratio: 4/5)";
 
 /* Where things happen, as a share of the opening's scroll length (330vh).
@@ -37,7 +35,7 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
   const { setPassed, end, setEnd } = useIntro();
   const stage = useRef<HTMLDivElement>(null);
   const runway = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
+  const cake = useRef<HTMLDivElement>(null);
   const section = useRef<HTMLDivElement>(null);
   const progress = useMotionValue(0);
   const blend = useMotionValue(0);
@@ -50,7 +48,8 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
   const sharpVisibility = useTransform(progress, (p) => (p >= SOFT[1] ? "hidden" : "visible"));
   const softVisibility = useTransform(progress, (p) => (p >= BLUR[1] ? "hidden" : "visible"));
   const cakeOpacity = useTransform(progress, DIM, [1, DIMMED]);
-  const scale = useTransform(progress, [0, SOFT[0], DIM[1]], [1, 1.04, 1.1]);
+  // No zoom while the cake turns: the browser snaps the moving picture to whole pixels, so it would hop.
+  const scale = useTransform(progress, [SOFT[0], DIM[1]], [1, 1.06]);
   const hint = useTransform(progress, [0, 0.05], [1, 0]);
   const hintVisibility = useTransform(progress, (p) => (p >= 0.05 ? "hidden" : "visible"));
 
@@ -97,7 +96,7 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
       player?.stop();
       const name = mq.matches ? "tall" : "wide";
       const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
-      if (canvas.current) player = playCake(canvas.current, name, SCENES[name], !!conn?.saveData);
+      if (cake.current) player = mountCake(cake.current, name, FRAME, !!conn?.saveData);
       seek();
     };
     const seek = () => player?.seek(Math.min(1, progress.get() / TURN_END));
@@ -153,7 +152,7 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
                 className="absolute inset-0 size-full"
               />
             </picture>
-            <canvas ref={canvas} aria-hidden className="intro-cake" />
+            <div ref={cake} aria-hidden className="contents" />
           </motion.div>
           <Still file="soft" opacity={soft} visibility={softVisibility} />
           <Still file="blur" opacity={blur} />

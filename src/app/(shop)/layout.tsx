@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import { Providers } from "@/components/providers";
 import { Header, TabBar } from "@/components/header";
-import { Mascot } from "@/components/mascot";
 import { ScrollProgress } from "@/components/chrome";
 import { IntroProvider } from "@/lib/intro";
 import { StoreProvider } from "@/lib/store";
@@ -21,9 +20,6 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
           <Header />
         </Suspense>
         {children}
-        <Suspense fallback={null}>
-          <Mascot />
-        </Suspense>
         <Suspense fallback={null}>
           <TabBar />
         </Suspense>

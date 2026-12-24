@@ -1,6 +1,6 @@
 /**
  * Builds the home-page cake opening from the vertical turntable video:
- *   node scripts/intro-frames.mjs <video.mp4>
+ *   node scripts/intro-frames.mjs <video.mp4> [wide|tall]
  * Writes public/intro/{wide,tall}/ : bg.webp (whole scene, first frame),
  * empty.webp (the backdrop without the cake) and
  * 000.webp… (only the part of the scene that moves). Needs ffmpeg.
@@ -16,8 +16,9 @@ const video = process.argv[2];
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "intro-"));
 // w,h: scene size. s: video scale. cy: where the cake's middle sits (0–1).
 const SCENES = {
-  wide: { w: 2240, h: 1260, s: 0.8, cy: 0.545, q: 66 },
-  tall: { w: 900, h: 1950, s: 0.7, cy: 0.52, q: 62 },
+  // s: 1 keeps the video's own resolution, and below q 80 the white folds turn blotchy.
+  wide: { w: 2800, h: 1576, s: 1, cy: 0.545, q: 86 },
+  tall: { w: 1284, h: 2782, s: 1, cy: 0.52, q: 86 },
 };
 // Moving part of the 1080×1920 source, with a little spare background.
 const BOX = { x: -20, y: 590, w: 1120, h: 920 };
@@ -60,6 +61,7 @@ const calm = (src, w, h) => {
 };
 
 for (const [name, sc] of Object.entries(SCENES)) {
+  if (process.argv[3] && process.argv[3] !== name) continue;
   const vw = even(1080 * sc.s), vh = even(1920 * sc.s);
   const x0 = (sc.w - vw) / 2, y0 = Math.round(sc.h * sc.cy - 1045 * sc.s);
   const scale = `scale=${vw}:${vh}:flags=lanczos:in_color_matrix=bt601`;
@@ -142,7 +144,7 @@ for (const [name, sc] of Object.entries(SCENES)) {
   await sharp(path.join(tmp, name + "-full.png")).webp({ quality: 92, smartSubsample: true }).toFile(path.join(out, "bg.webp"));
   await sharp(calm(plate, W, sc.h), { raw: { width: W, height: sc.h, channels: 3 } }).webp({ quality: 92, smartSubsample: true }).toFile(path.join(out, "empty.webp"));
   const files = fs.readdirSync(seq).sort();
-  await Promise.all(files.map((f, i) => sharp(path.join(seq, f)).webp({ quality: sc.q, effort: 5 }).toFile(path.join(out, String(i).padStart(3, "0") + ".webp"))));
+  await Promise.all(files.map((f, i) => sharp(path.join(seq, f)).webp({ quality: sc.q, effort: 5, smartSubsample: true }).toFile(path.join(out, String(i).padStart(3, "0") + ".webp"))));
   const size = fs.readdirSync(out).reduce((a, f) => a + fs.statSync(path.join(out, f)).size, 0);
   console.log(name, `scene ${sc.w}x${sc.h}`, "box", JSON.stringify(box), files.length, "frames", (size / 1e6).toFixed(2) + " MB");
 }

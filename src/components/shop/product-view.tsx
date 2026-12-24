@@ -8,7 +8,7 @@ import clsx from "clsx";
 import { ProductCard, ProductImage } from "@/components/product-card";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
 import { AnimatedText, Stepper, Switch } from "@/components/ui/controls";
-import { OrderButtons } from "@/components/order-buttons";
+import { HowToOrder, OrderButtons, OrderHint } from "@/components/order-buttons";
 import { type Flavour, type Product, productHref, rs } from "@/lib/data";
 import { earliestOrderDate, prettyDate } from "@/lib/dates";
 import { cakeOrderText } from "@/lib/order-message";
@@ -180,6 +180,8 @@ export function ProductView({ product, related }: { product: Product; related: P
             <Reveal delay={0.1} y={16}>
               <p className="mt-4 text-[16px] leading-relaxed text-ink-2 md:text-[17px]">{product.description}</p>
             </Reveal>
+
+            <HowToOrder className="mt-6" />
 
             {/* Size */}
             <Block title={product.category === "cakes" ? "Choose your size" : "Box size"} sub={product.category === "cakes" ? "Priced by the pound." : undefined}>
@@ -371,6 +373,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                   <AnimatedText value={rs(total)} className="text-[22px] font-bold" />
                 </p>
               </div>
+              <OrderHint className="mb-3 text-[15px] text-forest-900" />
               {canOrder ? <OrderButtons text={orderText} check={check} /> : <BoxNotFull />}
               <p className="mt-3 text-center text-[13px] text-ink-2">Opens WhatsApp with your order typed out. Just press send. We’ll confirm the price and pickup time.</p>
             </div>
@@ -393,6 +396,7 @@ export function ProductView({ product, related }: { product: Product; related: P
 
       {/* Mobile sticky order bar */}
       <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white px-5 py-3 shadow-[0_-8px_24px_rgb(42_28_23/0.08)] md:hidden">
+        <OrderHint className="mb-2 text-[13px] text-forest-900" />
         <div className="flex items-center gap-4">
           <div className="shrink-0">
             <p className="text-[12px] text-ink-2">Total</p>
