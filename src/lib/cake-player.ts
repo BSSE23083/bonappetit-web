@@ -2,7 +2,7 @@
    nearest frames are each moved along the cake's turn to the exact spot and blended.
    Data from scripts/intro-motion.py. */
 
-type Motion = { grid: [number, number]; scale: number; frame: [number, number]; angles: number[]; field: string };
+export type Motion = { grid: [number, number]; scale: number; frame: [number, number]; angles: number[]; field: string };
 
 type Surface<T> = {
   upload: (img: ImageBitmap) => T;
@@ -11,7 +11,7 @@ type Surface<T> = {
   draw: (a: T, b: T, t: number, turn: number, rough: boolean) => void;
 };
 
-const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0.,1.);}";
+export const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
 varying vec2 v;uniform sampler2D a,b,f;uniform float t,turn,scale,mixing;uniform vec2 size;
 void main(){
@@ -137,19 +137,20 @@ const ANCHOR = 8;
     On the page itself that work also holds up the scroll, so there they wait until the cake is almost still. */
 const SHARP_SPEED = { worker: 40, page: 8 };
 /** Largest turn that can be bridged cleanly; beyond it the nearest frame is shown. */
-const MAX_TURN = 4.5;
+export const MAX_TURN = 4.5;
 
 /** Neighbouring frames further apart than this no longer line up exactly. */
-const ROUGH_TURN = 1.3;
+export const ROUGH_TURN = 1.3;
 /** Video frames followed by a small jump in the video itself. */
-const JUMPS = new Set([127]);
+export const JUMPS = new Set([127]);
 
 export type CakePlayer = { seek: (share: number) => void; stop: () => void };
-/** "drawn": the first picture is on the canvas. "lost": the browser took the graphics memory back. */
-export type CakeEvent = "drawn" | "lost";
+/** "drawn": the first picture is on the canvas. "lost": the browser took the graphics memory back.
+    "failed": this player can't work here (cake-turn.ts only). */
+export type CakeEvent = "drawn" | "lost" | "failed";
 
-/** Reads lite.bin (see scripts/intro-lite.mjs) and hands over each small frame as soon as it has arrived. */
-async function readLite(url: string, signal: AbortSignal, list: (ids: number[]) => void, add: (k: number, pic: Blob) => void) {
+/** Reads lite.bin or turn.bin (see scripts/intro-lite.mjs) and hands over each picture as soon as it has arrived. */
+export async function readPack(url: string, signal: AbortSignal, list: (ids: number[]) => void, add: (k: number, pic: Blob) => void) {
   const res = await fetch(url, { signal });
   if (!res.ok || !res.body) throw new Error("No small frames");
   const reader = res.body.getReader();
@@ -209,7 +210,7 @@ export function playCake(
     const sharp: (Blob | undefined)[] = [];
     let listed = () => {};
     const list = new Promise<void>((r) => (listed = r));
-    const lite = readLite(`${dir}/lite.bin`, signal, (v) => {
+    const lite = readPack(`${dir}/lite.bin`, signal, (v) => {
       ids = v;
       listed();
     }, (k, pic) => {
