@@ -132,6 +132,9 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="relative">
+      {/* Phones: fetched along with the page, so the cake can turn by the time a finger reaches it */}
+      <link rel="preload" as="fetch" href="/intro/motion.json" media={TALL} crossOrigin="anonymous" />
+      <link rel="preload" as="fetch" href="/intro/tall/turn-1.bin" media={TALL} crossOrigin="anonymous" />
       {/* The track is exactly as tall as the opening and its section, so the pinned stage can never cover what follows. */}
       <div className="absolute inset-0 motion-reduce:relative motion-reduce:inset-auto">
       <div ref={stage} className="intro-stage sticky top-0 h-[100lvh] overflow-hidden bg-[#060d0b] motion-reduce:relative">
@@ -147,7 +150,7 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
         >
           <motion.div className="intro-scene" style={reduce ? undefined : { visibility: sharpVisibility }}>
             <picture>
-              <source media={TALL} srcSet="/intro/tall/bg.webp" />
+              <source media={TALL} srcSet="/intro/tall/start.webp" />
               <img
                 src="/intro/wide/bg.webp"
                 alt="White pleated cake with dried flowers on a wooden turntable"

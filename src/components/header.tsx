@@ -3,7 +3,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname, useSelectedLayoutSegments } from "next/navigation";
-import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Clock, Menu, Search, X, Home, Cake, Sparkles, Package, Palette, Store } from "lucide-react";
 import clsx from "clsx";
@@ -48,47 +48,43 @@ function WhatsAppButton({ compact = false }: { compact?: boolean }) {
  */
 function DockingLogo({ home, docked }: { home: boolean; docked: boolean }) {
   const slot = useRef<HTMLAnchorElement>(null);
+  const mover = useRef<HTMLDivElement>(null);
+  const swinger = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
-  const scale = useMotionValue(1);
-  const rotate = useMotionValue(0);
-  const opacity = useMotionValue(home ? 0 : 1);
   const placed = useRef(false);
+  // From then on the effect below decides; React must not set it again.
+  const [firstOpacity] = useState(home ? 0 : 1);
 
+  // Written as CSS transitions, which run on the graphics chip: the logo moves while the cake still turns.
   useEffect(() => {
+    const el = mover.current;
+    if (!el) return;
     const target = () => {
-      const r = slot.current?.getBoundingClientRect();
-      if (docked || !r) return { x: 0, y: 0, s: 1 };
+      if (docked) return "none";
+      const r = slot.current!.getBoundingClientRect();
       const vw = document.documentElement.clientWidth;
       const vh = window.innerHeight;
       const h = Math.min(92, Math.max(68, vh * 0.1));
-      return { x: vw / 2 - (r.left + r.width / 2), y: vh * 0.045 + h / 2 - r.height / 2, s: h / r.height };
+      return `translate(${vw / 2 - (r.left + r.width / 2)}px, ${vh * 0.045 + h / 2 - r.height / 2}px) scale(${h / r.height})`;
     };
-    const running: { stop: () => void }[] = [];
     // The header can be mounted before it is shown (streaming), so wait until it has a size.
     const place = () => {
       if (!slot.current?.offsetHeight) return;
-      const t = target();
-      x.set(t.x);
-      y.set(t.y);
-      scale.set(t.s);
-      if (!placed.current) {
-        placed.current = true;
-        running.push(animate(opacity, 1, { duration: 0.8 }));
-      }
+      el.style.transition = placed.current ? "none" : "opacity .8s";
+      el.style.transform = target();
+      el.style.opacity = "1";
+      placed.current = true;
     };
+    let swing: Animation | undefined;
     if (!placed.current || reduce) {
       place();
     } else {
-      const t = target();
-      const spring = { type: "spring" as const, stiffness: 110, damping: 17 };
-      running.push(
-        animate(x, t.x, spring),
-        animate(y, t.y, spring),
-        animate(scale, t.s, spring),
-        animate(rotate, [0, -9, 5, -2, 0], { duration: 1, ease: "easeInOut" }),
-        animate(opacity, 1, { duration: 0.3 }),
+      el.style.transition = "transform .75s cubic-bezier(.3,1.35,.5,1), opacity .3s";
+      el.style.transform = target();
+      el.style.opacity = "1";
+      swing = swinger.current?.animate(
+        { transform: ["rotate(0deg)", "rotate(-9deg)", "rotate(5deg)", "rotate(-2deg)", "rotate(0deg)"] },
+        { duration: 1000, easing: "ease-in-out" },
       );
     }
     // Fires once when observed; skip that one so it doesn't cut the swing short.
@@ -107,20 +103,21 @@ function DockingLogo({ home, docked }: { home: boolean; docked: boolean }) {
     };
     window.addEventListener("resize", onResize);
     return () => {
-      running.forEach((a) => a.stop());
-      if (placed.current) opacity.set(1);
+      swing?.cancel();
       seen.disconnect();
       window.removeEventListener("resize", onResize);
     };
-  }, [docked, opacity, reduce, rotate, scale, x, y]);
+  }, [docked, reduce]);
 
   return (
     <Link ref={slot} href="/" aria-label="Bon Appétit home" className="relative shrink-0">
-      <motion.div style={{ x, y, scale, rotate, opacity }}>
-        <motion.div whileHover={{ rotate: -4, scale: 1.05 }} transition={{ type: "spring", stiffness: 300, damping: 12 }}>
-          <Image src="/images/logo.png" alt="Bon Appétit" width={160} height={169} priority className="h-11 w-auto md:h-[52px]" />
-        </motion.div>
-      </motion.div>
+      <div ref={mover} style={{ opacity: firstOpacity }} className="will-change-transform">
+        <div ref={swinger}>
+          <motion.div whileHover={{ rotate: -4, scale: 1.05 }} transition={{ type: "spring", stiffness: 300, damping: 12 }}>
+            <Image src="/images/logo.png" alt="Bon Appétit" width={160} height={169} priority className="h-11 w-auto md:h-[52px]" />
+          </motion.div>
+        </div>
+      </div>
     </Link>
   );
 }

@@ -48,6 +48,9 @@ export function Occasions() {
                       src={c.img}
                       alt={c.title}
                       fill
+                      // Right behind the cake: a quick flick gets here before lazy loading would
+                      loading="eager"
+                      fetchPriority="low"
                       sizes="(min-width: 768px) 380px, 50vw"
                       className="object-cover transition-transform duration-[1.1s] ease-[cubic-bezier(.22,1,.36,1)] group-hover:scale-[1.08]"
                       style={{ objectPosition: c.pos }}

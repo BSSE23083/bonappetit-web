@@ -5,15 +5,19 @@ import { JUMPS, MAX_TURN, ROUGH_TURN, VERT, readPack, type CakeEvent, type CakeP
 import type { Packed, Unpacked } from "./cake-unpack";
 
 const FRAG = `precision highp float;
-varying vec2 v;uniform sampler2D la,ca,lb,cb,f;uniform float t,turn,scale,mixing;uniform vec2 size;
+varying vec2 v;uniform sampler2D la,ca,lb,cb,f;uniform float t,turn,scale,mixing,smear;uniform vec2 size;
 vec3 at(sampler2D l,sampler2D c,vec2 p){
   float y=texture2D(l,p).r;vec2 q=texture2D(c,p).ra-128./255.;
   return vec3(y+q.y/.713,y-q.x*.344-q.y*.714,y+q.x/.564);
 }
 void main(){
-  vec2 m=(texture2D(f,v).ra*255.-128.)/scale*turn/size;
+  vec2 way=(texture2D(f,v).ra*255.-128.)/scale/size,m=way*turn;
   float k=clamp((t-.5)*mixing+.5,0.,1.);
-  vec3 c=mix(at(la,ca,v-m*t),at(lb,cb,v+m*(1.-t)),k);
+  vec3 c=vec3(0.);
+  if(smear>0.){
+    // Spinning fast: smeared along the turn like a camera would, or the eye sees a row of separate cakes.
+    for(int i=-3;i<=3;i++){vec2 p=v+way*smear*float(i)/6.;c+=mix(at(la,ca,p-m*t),at(lb,cb,p+m*(1.-t)),k)/7.;}
+  }else c=mix(at(la,ca,v-m*t),at(lb,cb,v+m*(1.-t)),k);
   // Soft edges, so the moving part melts into the still background.
   vec2 e=clamp(v/vec2(.025,.03),0.,1.)*clamp((1.-v)/vec2(.025,.05),0.,1.);
   gl_FragColor=vec4(c,1.)*e.x*e.y;
@@ -23,6 +27,15 @@ const WORKERS = 2;
 /** Pictures given to each worker at a time, and unpacked ones that may wait for the graphics card. */
 const AT_ONCE = 2;
 const WAITING = 6;
+
+/** The cake has weight: it follows the scroll with this delay (seconds) and never spins faster than this
+    (units of motion.json a second; the whole turn is about 150). A flick then speeds it up and lets it run
+    out evenly, instead of throwing it a third of the way round between two screen refreshes. */
+const DELAY = 0.06;
+const TOP_SPEED = 170;
+/** From this speed on the picture is smeared, for as long as a camera's shutter would be open (seconds). */
+const SMEAR_FROM = 45;
+const SHUTTER = 0.012;
 
 type Picture = { light: WebGLTexture; colour: WebGLTexture };
 
@@ -34,7 +47,7 @@ export function canTurn() {
   }
 }
 
-/** seek(0–1) sets how far the cake has turned. `lean` keeps a third of the pictures, for phones short of memory. */
+/** seek(0–1) sets how far the cake has turned. `lean` makes do with a third of the pictures, for phones short of memory. */
 export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: number, lean: boolean, tell: (e: CakeEvent) => void): CakePlayer {
   const gone = new AbortController();
   const { signal } = gone;
@@ -50,8 +63,8 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
     const queue: Packed[] = [];
     let ids: number[] = [];
     let angles: number[] = [];
-    /** Place in the turn of each picture in the file, which has them in loading order. */
-    let place: number[] = [];
+    /** Places in the turn, by frame number of the video. */
+    const place = new Map<number, number>();
     const ready: (Picture | undefined)[] = [];
     const waiting: Exclude<Unpacked, { failed: true }>[] = [];
     let busy = 0;
@@ -75,24 +88,28 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
       workers.push(w);
     }
 
-    let listed = () => {};
-    const list = new Promise<void>((r) => (listed = r));
-    const pack = readPack(`${dir}/turn.bin`, signal, (v) => {
-      ids = [...v].sort((a, b) => a - b);
-      place = v.map((id) => ids.indexOf(id));
-      listed();
-    }, (k, pic) => {
-      if (lean && place[k] % 3 && place[k] !== ids.length - 1) return;
-      queue.push({ k: place[k], pic });
-      feed();
-    });
-    const [motion] = await Promise.all([
-      fetch("/intro/motion.json", { signal }).then((r) => r.json() as Promise<Motion>),
-      Promise.race([list, pack]),
-    ]);
+    /** Reads one of the two files. Which pictures there are is only known once each has started. */
+    const load = (name: string) => {
+      let own: number[] = [];
+      let listed = () => {};
+      const list = new Promise<void>((r) => (listed = r));
+      const done = readPack(`${dir}/${name}.bin`, signal, (v) => {
+        own = v;
+        listed();
+      }, (k, pic) => {
+        queue.push({ k: own[k], pic });
+        feed();
+      });
+      return { done, list: Promise.race([list, done]).then(() => own) };
+    };
+    const first = load("turn-1");
+    const [motion, some] = await Promise.all([fetch("/intro/motion.json", { signal }).then((r) => r.json() as Promise<Motion>), first.list]);
     if (!alive) return;
-    if (!ids.length) throw new Error("No pictures");
-    angles = ids.map((i) => motion.angles[i]);
+    if (!some.length) throw new Error("No pictures");
+    // A place for every frame of the video from the first one on; most stay empty.
+    ids = motion.angles.map((_, i) => i).filter((i) => i >= some[0]);
+    ids.forEach((id, k) => place.set(id, k));
+    angles = ids.map((i) => motion.angles[i] - motion.angles[some[0]]);
     const last = ids.length - 1;
     const total = angles[last];
 
@@ -138,15 +155,16 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
     const uT = at("t");
     const uTurn = at("turn");
     const uMixing = at("mixing");
+    const uSmear = at("smear");
     const bind = (unit: number, tex: WebGLTexture) => {
       g.activeTexture(g.TEXTURE0 + unit);
       g.bindTexture(g.TEXTURE_2D, tex);
     };
 
-    /** Where the visitor already was when the page opened: the cake appears there instead of racing to it. */
-    const from = share * total;
-    let angle = from;
+    let angle = 0;
+    let speed = 0;
     let before = 0;
+    let count = 0;
     let shown = "";
     let drawn = false;
     /** Last picture reachable without a gap too wide to bridge. The cake never turns past it, so it can't jump. */
@@ -155,7 +173,7 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
     const store = () => {
       const u = waiting.shift();
       if (!u) return;
-      ready[u.k] = {
+      ready[place.get(u.k)!] = {
         light: texture(5, g.LUMINANCE, u.w, u.h, u.light),
         colour: texture(5, g.LUMINANCE_ALPHA, u.w / 2, u.h / 2, u.colour),
       };
@@ -168,24 +186,42 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
 
     const frame = (now: number) => {
       raf = 0;
-      const target = Math.min(share * total, reach < 0 ? 0 : angles[reach]);
-      const moving = Math.abs(target - angle) > 0.002;
-      // One picture per screen refresh while the cake turns; quicker while it stands still.
-      for (let n = moving && drawn ? 1 : 3; n > 0; n--) store();
-      if (reach >= 0 && (drawn || angles[reach] >= from)) {
-        // Ease towards the scroll position, which itself moves in small steps.
-        const dt = before ? Math.min(50, now - before) : 16;
-        angle = moving ? angle + (target - angle) * (1 - Math.exp(-dt / 45)) : target;
+      const wanted = share * total;
+      const target = Math.min(wanted, reach < 0 ? 0 : angles[reach]);
+      // It appears where the visitor already is, fading in over the still, instead of racing there.
+      if (!drawn) angle = target;
+      const moving = Math.abs(target - angle) > 0.002 || Math.abs(speed) > 0.05;
+      // While the cake turns the scroll comes first: now and then one picture. Quicker while it stands still.
+      count++;
+      for (let n = !drawn ? 4 : !moving ? 3 : count % 4 ? 0 : 1; n > 0; n--) store();
+      if (reach >= 0 && (drawn || angles[reach] >= wanted)) {
+        const dt = before ? Math.min(50, now - before) / 1000 : 0.016;
         before = moving ? now : 0;
+        if (moving) {
+          // A spring that never overshoots, so the uneven steps of a scroll come out as one even movement
+          const far = DELAY * TOP_SPEED;
+          const off = Math.max(-far, Math.min(far, angle - target));
+          const goal = angle - off;
+          const x = (2 / DELAY) * dt;
+          const fade = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+          const pull = (speed + (2 / DELAY) * off) * dt;
+          speed = (speed - (2 / DELAY) * pull) * fade;
+          angle = Math.min(angles[reach], Math.max(0, goal + (off + pull) * fade));
+          if (Math.abs(target - angle) <= 0.002 && Math.abs(speed) <= 0.05) speed = 0;
+        } else {
+          angle = target;
+          speed = 0;
+        }
 
         let a = last;
         while (a > 0 && (!ready[a] || angles[a] > angle)) a--;
         let b = Math.min(last, a + 1);
         while (b < last && !ready[b]) b++;
         if (!ready[b]) b = a;
+        const smear = Math.max(0, Math.abs(speed) - SMEAR_FROM) * SHUTTER;
         const turn = angles[b] - angles[a];
         const t = turn ? Math.min(1, Math.max(0, (angle - angles[a]) / turn)) : 0;
-        const key = `${a} ${b} ${t.toFixed(4)}`;
+        const key = `${a} ${b} ${t.toFixed(4)} ${smear.toFixed(2)}`;
         if (key !== shown) {
           const A = ready[a]!;
           const B = ready[b]!;
@@ -195,6 +231,7 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
           bind(3, B.colour);
           g.uniform1f(uT, t);
           g.uniform1f(uTurn, turn);
+          g.uniform1f(uSmear, smear);
           g.uniform1f(uMixing, turn > ROUGH_TURN || JUMPS.has(ids[a]) ? 1 : 2.5);
           g.drawArrays(g.TRIANGLES, 0, 3);
           shown = key;
@@ -210,7 +247,8 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
       if (alive && !raf) raf = requestAnimationFrame(frame);
     };
     wake();
-    await pack;
+    await first.done;
+    if (!lean) await load("turn-2").done;
   };
   run().catch(() => {
     // Half a set of pictures is still a turning cake; without any, the other player gets its chance.

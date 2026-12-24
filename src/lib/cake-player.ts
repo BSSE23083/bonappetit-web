@@ -149,7 +149,7 @@ export type CakePlayer = { seek: (share: number) => void; stop: () => void };
     "failed": this player can't work here (cake-turn.ts only). */
 export type CakeEvent = "drawn" | "lost" | "failed";
 
-/** Reads lite.bin or turn.bin (see scripts/intro-lite.mjs) and hands over each picture as soon as it has arrived. */
+/** Reads lite.bin or turn-1.bin (see scripts/intro-lite.mjs) and hands over each picture as soon as it has arrived. */
 export async function readPack(url: string, signal: AbortSignal, list: (ids: number[]) => void, add: (k: number, pic: Blob) => void) {
   const res = await fetch(url, { signal });
   if (!res.ok || !res.body) throw new Error("No small frames");

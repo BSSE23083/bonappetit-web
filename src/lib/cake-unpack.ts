@@ -2,6 +2,7 @@
    brightness at full size and colour at half size: less than half the memory, and no visible difference
    (the picture files store it the same way). */
 
+/** k: frame number in the video */
 export type Packed = { k: number; pic: Blob };
 export type Unpacked = { k: number; w: number; h: number; light: Uint8Array<ArrayBuffer>; colour: Uint8Array<ArrayBuffer> } | { k: number; failed: true };
 

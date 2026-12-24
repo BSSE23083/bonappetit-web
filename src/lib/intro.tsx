@@ -1,7 +1,7 @@
 "use client";
 
 import { useSelectedLayoutSegment } from "next/navigation";
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 /**
  * Shared state of the home page's cake opening. While it plays, the nav bar,
@@ -24,13 +24,20 @@ const FlavoursCtx = createContext(false);
 export const useInFlavours = () => useContext(FlavoursCtx);
 
 export function IntroProvider({ children }: { children: React.ReactNode }) {
-  const [passed, setPassed] = useState(false);
+  const [passed, setNow] = useState(false);
   const [inFlavours, setInFlavours] = useState(false);
   const end = useRef(0);
+  // The bars come in while the cake still turns, so their update is done in between its frames.
+  const asked = useRef(false);
+  const setPassed = useCallback((v: boolean) => {
+    if (asked.current === v) return;
+    asked.current = v;
+    startTransition(() => setNow(v));
+  }, []);
   const setEnd = useCallback((px: number) => {
     end.current = px;
   }, []);
-  const value = useMemo(() => ({ setPassed, end, setEnd, setInFlavours }), [setEnd]);
+  const value = useMemo(() => ({ setPassed, end, setEnd, setInFlavours }), [setEnd, setPassed]);
   return (
     <Ctx.Provider value={value}>
       <PassedCtx.Provider value={passed}>
@@ -58,14 +65,37 @@ export function useDocked() {
 /** Safari's own bars: near-black like the scene during the cake opening, forest green everywhere else. */
 export function useBarColour() {
   const { home, docked } = useDocked();
+  const shown = useRef("");
   useEffect(() => {
     const colour = home && !docked ? "#080f0c" : "#173b35";
-    document.documentElement.style.backgroundColor = colour;
-    document.body.style.backgroundColor = colour;
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colour);
+    const paint = () => {
+      shown.current = colour;
+      document.documentElement.style.backgroundColor = colour;
+      document.body.style.backgroundColor = colour;
+      document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colour);
+    };
+    // In the middle of a scroll it has to wait: a new page colour repaints everything at once.
+    if (!home || !shown.current) {
+      paint();
+      return;
+    }
+    if (shown.current === colour) return;
+    let timer = setTimeout(paint, 200);
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(paint, 200);
+    };
+    window.addEventListener("scroll", later, { passive: true });
     return () => {
-      document.documentElement.style.backgroundColor = "";
-      document.body.style.backgroundColor = "";
+      clearTimeout(timer);
+      window.removeEventListener("scroll", later);
     };
   }, [home, docked]);
+  useEffect(
+    () => () => {
+      document.documentElement.style.backgroundColor = "";
+      document.body.style.backgroundColor = "";
+    },
+    [],
+  );
 }
