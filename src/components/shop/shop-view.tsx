@@ -176,7 +176,8 @@ export function ShopView({ category, products }: { category: Category; products:
         </p>
 
         <motion.div layout className="mt-5 grid grid-cols-2 gap-x-3.5 gap-y-8 md:mt-6 md:grid-cols-3 md:gap-x-6 md:gap-y-12 lg:grid-cols-4">
-          <AnimatePresence mode="popLayout">
+          {/* The first list is simply there; only changes of filter are animated. */}
+          <AnimatePresence mode="popLayout" initial={false}>
             {list.map((p, i) => (
               <motion.div
                 key={p.slug}

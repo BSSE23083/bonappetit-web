@@ -1,6 +1,6 @@
 "use client";
 
-import { usePathname } from "next/navigation";
+import { useSelectedLayoutSegment } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 /**
@@ -41,7 +41,8 @@ export function useIntro() {
 
 /** `docked` is true on every page except the home page while the opening plays. */
 export function useDocked() {
-  const home = usePathname() === "/";
+  // Not usePathname(): on Vercel the home page is built as "/index", so the server would send the wrong header.
+  const home = useSelectedLayoutSegment() === null;
   const { end } = useIntro();
   const passed = useContext(PassedCtx);
   return { home, docked: !home || passed, end };

@@ -12,11 +12,19 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
     <StoreProvider value={{ settings, flavours }}>
       <Providers>
         <IntroProvider>
-        <div className="min-h-dvh overflow-x-clip bg-cream-50">
+        <div className="group min-h-dvh overflow-x-clip bg-cream-50">
         <Suspense fallback={null}>
           <ScrollProgress />
         </Suspense>
-        <Suspense fallback={<div className="sticky top-0 z-40 h-[100px] bg-forest-900 md:h-[112px]" />}>
+        {/* As tall as the real header, so nothing moves when it arrives. The home page opens without one. */}
+        <Suspense
+          fallback={
+            <div className="group-has-[.intro-stage]:hidden">
+              <div className="h-9 bg-rose-300" />
+              <div className="h-16 bg-forest-900 md:h-[76px]" />
+            </div>
+          }
+        >
           <Header />
         </Suspense>
         {children}

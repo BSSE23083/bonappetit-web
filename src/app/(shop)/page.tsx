@@ -1,9 +1,13 @@
+import type { Viewport } from "next";
 import { CakeIntro } from "@/components/home/cake-intro";
 import { CustomSteps, Favourites, Flavours, Occasions } from "@/components/home/sections";
 import { Marquee } from "@/components/marquee";
 import { Footer } from "@/components/footer";
 import { Wave, C } from "@/components/wave";
 import { getBestsellers } from "@/lib/queries";
+
+/** Safari's bars match the dark opening from the start (see useBarColour). */
+export const viewport: Viewport = { themeColor: "#080f0c" };
 
 export default async function HomePage() {
   const bestsellers = await getBestsellers();

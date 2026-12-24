@@ -92,7 +92,8 @@ export function StaggerItem({
   );
 }
 
-/** Splits a headline into words that slide up from behind a mask. */
+/** Splits a headline into words that slide up from behind a mask.
+    `immediate` is for page titles: there from the first moment, before any script has loaded. */
 export function SplitHeading({
   text,
   className,
@@ -117,7 +118,7 @@ export function SplitHeading({
         <span key={i} aria-hidden className="inline-block -mb-[0.16em] overflow-hidden pb-[0.24em] align-bottom">
           <motion.span
             className="reveal inline-block"
-            initial={{ transform: "translateY(110%) rotate(4deg)" }}
+            initial={immediate ? false : { transform: "translateY(135%) rotate(4deg)" }}
             animate={show ? { transform: "translateY(0%) rotate(0deg)" } : undefined}
             transition={{ duration: 0.9, ease: EASE, delay: delay + i * 0.06 }}
           >

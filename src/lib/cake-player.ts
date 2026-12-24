@@ -18,7 +18,10 @@ void main(){
   vec2 m=(texture2D(f,v).ra*255.-128.)/scale*turn/size;
   // Both frames are moved to the same spot, so one alone will do; mixing is kept short because it softens the picture.
   float k=clamp((t-.5)*mixing+.5,0.,1.);
-  gl_FragColor=vec4(mix(texture2D(a,v-m*t).rgb,texture2D(b,v+m*(1.-t)).rgb,k),1.);
+  vec3 c=mix(texture2D(a,v-m*t).rgb,texture2D(b,v+m*(1.-t)).rgb,k);
+  // Soft edges, so the moving part melts into the still background.
+  vec2 e=clamp(v/vec2(.025,.03),0.,1.)*clamp((1.-v)/vec2(.025,.05),0.,1.);
+  gl_FragColor=vec4(c,1.)*e.x*e.y;
 }`;
 
 function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLTexture> | null {
@@ -62,10 +65,11 @@ function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLText
   const uMixing = at("mixing");
 
   /** Used textures are kept for the next frames: asking for new memory each time is slow. */
-  const spare: WebGLTexture[] = [];
+  const spare = new Map<number, WebGLTexture[]>();
+  const width = new Map<WebGLTexture, number>();
   return {
     upload(img) {
-      let tex = spare.pop();
+      let tex = spare.get(img.width)?.pop();
       if (tex) {
         gl.activeTexture(gl.TEXTURE3);
         gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -73,11 +77,16 @@ function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLText
       } else {
         tex = texture(3);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+        width.set(tex, img.width);
       }
       img.close();
       return tex;
     },
-    free: (tex) => void spare.push(tex),
+    free(tex) {
+      const w = width.get(tex)!;
+      if (!spare.has(w)) spare.set(w, []);
+      spare.get(w)!.push(tex);
+    },
     draw(a, b, t, turn, rough) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, a);
@@ -97,18 +106,36 @@ function flatSurface(ctx: CanvasRenderingContext2D): Surface<ImageBitmap> {
     upload: (img) => img,
     free: (img) => img.close(),
     draw(a, b, t) {
+      const { width: w, height: h } = ctx.canvas;
+      ctx.globalCompositeOperation = "source-over";
+      ctx.clearRect(0, 0, w, h);
       ctx.globalAlpha = 1;
-      ctx.drawImage(a, 0, 0);
+      ctx.drawImage(a, 0, 0, w, h);
       ctx.globalAlpha = t;
-      ctx.drawImage(b, 0, 0);
+      ctx.drawImage(b, 0, 0, w, h);
+      // The same soft edges as with WebGL
+      ctx.globalAlpha = 1;
+      ctx.globalCompositeOperation = "destination-in";
+      for (const [x, y, from, to] of [[w, 0, 0.025, 0.975], [0, h, 0.03, 0.95]]) {
+        const edge = ctx.createLinearGradient(0, 0, x, y);
+        edge.addColorStop(0, "transparent");
+        edge.addColorStop(from, "#000");
+        edge.addColorStop(to, "#000");
+        edge.addColorStop(1, "transparent");
+        ctx.fillStyle = edge;
+        ctx.fillRect(0, 0, w, h);
+      }
     },
   };
 }
 
-/** Frames kept ready around the current one, and evenly spread ones kept for fast scrolling.
-    Each takes 4 MB of graphics memory, so not too many. */
+/** Frames kept ready around the current one, and evenly spread ones for sudden long scrolls. */
 const NEAR = 5;
-const ANCHOR = 16;
+const ANCHOR = 8;
+/** Up to this many frames a second go by, the sharp pictures are used; faster than that nobody sees
+    the difference, and preparing them (three times the work) would make the cake stutter.
+    On the page itself that work also holds up the scroll, so there they wait until the cake is almost still. */
+const SHARP_SPEED = { worker: 40, page: 8 };
 /** Largest turn that can be bridged cleanly; beyond it the nearest frame is shown. */
 const MAX_TURN = 4.5;
 
@@ -118,6 +145,42 @@ const ROUGH_TURN = 1.3;
 const JUMPS = new Set([127]);
 
 export type CakePlayer = { seek: (share: number) => void; stop: () => void };
+/** "drawn": the first picture is on the canvas. "lost": the browser took the graphics memory back. */
+export type CakeEvent = "drawn" | "lost";
+
+/** Reads lite.bin (see scripts/intro-lite.mjs) and hands over each small frame as soon as it has arrived. */
+async function readLite(url: string, signal: AbortSignal, list: (ids: number[]) => void, add: (k: number, pic: Blob) => void) {
+  const res = await fetch(url, { signal });
+  if (!res.ok || !res.body) throw new Error("No small frames");
+  const reader = res.body.getReader();
+  let buf = new Uint8Array(1 << 20);
+  let have = 0;
+  let pos = 0;
+  let head: [number, number][] | undefined;
+  let k = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (have + value.length > buf.length) {
+      const more = new Uint8Array(Math.max(buf.length * 2, have + value.length));
+      more.set(buf.subarray(0, have));
+      buf = more;
+    }
+    buf.set(value, have);
+    have += value.length;
+    if (!head && have >= 4) {
+      const n = new DataView(buf.buffer).getUint32(0, true);
+      if (have < 4 + n) continue;
+      head = JSON.parse(new TextDecoder().decode(buf.subarray(4, 4 + n))) as [number, number][];
+      pos = 4 + n;
+      list(head.map(([id]) => id));
+    }
+    while (head && k < head.length && have >= pos + head[k][1]) {
+      add(k, new Blob([buf.slice(pos, pos + head[k][1])], { type: "image/webp" }));
+      pos += head[k++][1];
+    }
+  }
+}
 
 /** Plays public/intro/<scene> on the canvas. seek(0–1) sets how far the cake has turned.
     Works on the page and in a worker (see cake-stage.ts), so nothing here may touch the document. */
@@ -127,8 +190,12 @@ export function playCake(
   size: { w: number; h: number },
   saveData: boolean,
   origin: string,
+  tell: (e: CakeEvent) => void,
 ): CakePlayer {
   const canvas = target as HTMLCanvasElement;
+  const sharpSpeed = typeof document === "undefined" ? SHARP_SPEED.worker : SHARP_SPEED.page;
+  const gone = new AbortController();
+  const { signal } = gone;
   let alive = true;
   let raf = 0;
   let share = 0;
@@ -136,39 +203,55 @@ export function playCake(
   let clear = () => {};
 
   const run = async () => {
-    const motion: Motion = await (await fetch(`${origin}/intro/motion.json`)).json();
-    if (!alive) return;
+    const dir = `${origin}/intro/${scene}`;
+    let ids: number[] = [];
+    const small: (Blob | undefined)[] = [];
+    const sharp: (Blob | undefined)[] = [];
+    let listed = () => {};
+    const list = new Promise<void>((r) => (listed = r));
+    const lite = readLite(`${dir}/lite.bin`, signal, (v) => {
+      ids = v;
+      listed();
+    }, (k, pic) => {
+      small[k] = pic;
+      wake();
+    });
+    const [motion] = await Promise.all([
+      fetch(`${origin}/intro/motion.json`, { signal }).then((r) => r.json() as Promise<Motion>),
+      Promise.race([list, lite]),
+    ]);
+    if (!alive || !ids.length) return;
+
     canvas.width = size.w;
     canvas.height = size.h;
-    const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false });
+    const gl = canvas.getContext("webgl", { antialias: false, depth: false });
     const ctx = gl ? null : canvas.getContext("2d");
     const surface = (gl ? glSurface(gl, motion) : ctx && flatSurface(ctx)) as Surface<unknown> | null;
     if (!surface) return;
+    canvas.addEventListener("webglcontextlost", () => alive && tell("lost"), { signal });
 
-    // The video holds still at the start: frames that add no movement are never loaded.
-    const min = saveData ? 3 : 0.08;
-    const ids: number[] = [];
-    motion.angles.forEach((a, i) => {
-      if (!ids.length || a - motion.angles[ids[ids.length - 1]] >= min) ids.push(i);
-    });
     const angles = ids.map((i) => motion.angles[i]);
     const last = ids.length - 1;
     const total = angles[last];
 
-    const blobs: (Blob | undefined)[] = new Array(ids.length);
-    const ready = new Map<number, unknown>();
+    const ready = new Map<number, { tex: unknown; sharp: boolean }>();
     const decoding = new Set<number>();
     /** Decoded, waiting to go to the graphics card. */
-    const waiting = new Map<number, ImageBitmap>();
+    const waiting = new Map<number, { img: ImageBitmap; sharp: boolean }>();
     clear = () => {
-      for (const img of waiting.values()) img.close();
+      for (const { img } of waiting.values()) img.close();
       waiting.clear();
-      for (const t of ready.values()) surface.free(t);
+      for (const { tex } of ready.values()) surface.free(tex);
       ready.clear();
     };
-    let angle = share * total;
+    /** Where the visitor already was when the page opened: the cake appears there instead of racing to it. */
+    const from = share * total;
+    let angle = from;
     let before = 0;
     let shown = "";
+    let drawn = false;
+    /** Frames up to here have arrived without a gap. The cake never turns past it, so it can't jump. */
+    let arrived = -1;
 
     const indexAt = (a: number) => {
       let lo = 0;
@@ -183,46 +266,51 @@ export function playCake(
 
     /** Frames per second going by. The faster, the fewer are used: in-between drawing bridges the rest. */
     let speed = 0;
-    let seen = 0;
+    let seen = indexAt(angle);
     const prepare = (k: number, dt: number) => {
       speed += ((Math.abs(k - seen) * 1000) / dt - speed) * 0.15;
       seen = k;
-      const step = speed > 70 ? 4 : speed > 30 ? 2 : 1;
+      const step = speed > 140 ? 4 : speed > 70 ? 2 : 1;
       const keep = step > 1 ? step * 3 + 1 : NEAR + 2;
-      for (const i of ready.keys()) {
-        if (Math.abs(i - k) > keep && i % ANCHOR) {
-          surface.free(ready.get(i));
+      for (const [i, r] of ready) {
+        if (Math.abs(i - k) > keep && (r.sharp || i % ANCHOR)) {
+          surface.free(r.tex);
           ready.delete(i);
         }
       }
-      for (const [i, img] of waiting) {
-        if (Math.abs(i - k) > keep && i % ANCHOR) {
-          img.close();
+      for (const [i, w] of waiting) {
+        if (Math.abs(i - k) > keep && (w.sharp || i % ANCHOR)) {
+          w.img.close();
           waiting.delete(i);
         }
       }
-      const want: number[] = [];
-      const base = k - (k % step);
-      for (let d = 0; d <= (step > 1 ? 1 : NEAR); d++) want.push(base + step * (1 + d), base - step * d);
-      for (let i = 0; i <= last; i += ANCHOR) want.push(i);
-      for (const i of want) {
-        if (decoding.size >= 4) return;
-        const blob = blobs[i];
-        if (!blob || ready.has(i) || waiting.has(i) || decoding.has(i)) continue;
+      const fetchPic = (i: number, best: boolean) => {
+        if (decoding.size >= 4 || decoding.has(i) || waiting.has(i)) return;
+        const pic = (best && sharp[i]) || small[i] || sharp[i];
+        if (!pic) return;
+        const isSharp = pic === sharp[i];
+        const now = ready.get(i);
+        if (now && (now.sharp || !isSharp)) return;
         decoding.add(i);
-        createImageBitmap(blob)
+        createImageBitmap(pic)
           .then((img) => {
-            if (alive) waiting.set(i, img);
+            if (alive) waiting.set(i, { img, sharp: isSharp });
             else img.close();
           })
           .catch(() => {
-            blobs[i] = undefined;
+            if (isSharp) sharp[i] = undefined;
+            else small[i] = undefined;
           })
           .finally(() => {
             decoding.delete(i);
             wake();
           });
-      }
+      };
+      const near: number[] = [];
+      const base = k - (k % step);
+      for (let d = 0; d <= (step > 1 ? 1 : NEAR); d++) near.push(base + step * (1 + d), base - step * d);
+      for (const i of near) fetchPic(i, speed < sharpSpeed);
+      for (let i = 0; i <= last; i += ANCHOR) fetchPic(i, false);
     };
 
     /** One picture per screen refresh, nearest first: several at once would hold up the scroll. */
@@ -230,16 +318,21 @@ export function playCake(
       let best = -1;
       for (const i of waiting.keys()) if (best < 0 || Math.abs(i - k) < Math.abs(best - k)) best = i;
       if (best < 0) return;
-      ready.set(best, surface.upload(waiting.get(best)!));
+      const { img, sharp } = waiting.get(best)!;
+      const old = ready.get(best);
+      if (old) surface.free(old.tex);
+      ready.set(best, { tex: surface.upload(img), sharp });
       waiting.delete(best);
     };
 
     const frame = (now: number) => {
       raf = 0;
-      const target = share * total;
+      while (arrived < last && (small[arrived + 1] || sharp[arrived + 1])) arrived++;
+      if (arrived < 0 || (!drawn && angles[arrived] < from)) return;
+      const target = Math.min(share * total, angles[arrived]);
       // Ease towards the scroll position, which itself moves in small steps.
       const dt = before ? Math.min(50, now - before) : 16;
-      angle += (target - angle) * (1 - Math.exp(-dt / 70));
+      angle += (target - angle) * (1 - Math.exp(-dt / 55));
       const moving = Math.abs(target - angle) > 0.002 || speed > 1;
       if (Math.abs(target - angle) <= 0.002) angle = target;
       before = moving ? now : 0;
@@ -257,34 +350,44 @@ export function playCake(
         const turn = angles[b] - angles[a];
         let t = turn ? Math.min(1, Math.max(0, (angle - angles[a]) / turn)) : 0;
         if (turn > MAX_TURN) t = Math.round(t);
-        const key = `${a} ${b} ${t.toFixed(4)}`;
+        const A = ready.get(a)!;
+        const B = ready.get(b)!;
+        const key = `${a} ${b} ${t.toFixed(4)} ${A.sharp} ${B.sharp}`;
         const rough = turn > ROUGH_TURN || JUMPS.has(ids[a]);
-        if (key !== shown) surface.draw(ready.get(a), ready.get(b), t, turn, rough);
+        if (key !== shown) surface.draw(A.tex, B.tex, t, turn, rough);
         shown = key;
+        if (!drawn && Math.abs(angles[t < 0.5 ? a : b] - angle) < MAX_TURN) {
+          drawn = true;
+          tell("drawn");
+        }
       }
       if (moving || waiting.size) wake();
     };
     wake = () => {
       if (alive && !raf) raf = requestAnimationFrame(frame);
     };
+    wake();
 
-    // Coarse frames first, so scrolling works early and gets smoother as the rest arrive.
-    const order = new Set<number>();
-    for (let step = 16; step >= 1; step /= 2) for (let i = 0; i <= last; i += step) order.add(i);
-    const queue = [...order];
+    await lite.catch(() => {});
+    // Data saver: the small frames are enough, unless they could not be loaded.
+    if (saveData && arrived >= last) return;
+    // Then the sharp ones, those nearest to what is on screen first.
+    const left = new Set(ids.keys());
     const next = async (): Promise<void> => {
-      const i = queue.shift();
-      if (i === undefined || !alive) return;
+      let i = -1;
+      for (const j of left) if (i < 0 || Math.abs(j - seen) < Math.abs(i - seen)) i = j;
+      if (i < 0 || !alive) return;
+      left.delete(i);
       try {
-        const res = await fetch(`${origin}/intro/${scene}/${String(ids[i]).padStart(3, "0")}.webp`);
-        if (res.ok) blobs[i] = await res.blob();
+        const res = await fetch(`${dir}/${String(ids[i]).padStart(3, "0")}.webp`, { signal });
+        if (res.ok) sharp[i] = await res.blob();
         wake();
       } catch {
-        // A missing frame is skipped; its neighbours cover for it.
+        // A missing sharp frame is skipped; the small one stays.
       }
       return next();
     };
-    for (let n = 0; n < 8; n++) void next();
+    for (let n = 0; n < 6; n++) void next();
   };
   // If anything fails, the still picture behind the canvas stays.
   run().catch(() => {});
@@ -296,6 +399,7 @@ export function playCake(
     },
     stop() {
       alive = false;
+      gone.abort();
       cancelAnimationFrame(raf);
       clear();
     },

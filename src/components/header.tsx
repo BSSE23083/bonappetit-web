@@ -12,6 +12,8 @@ import { useBarColour, useDocked } from "@/lib/intro";
 import { useStore } from "@/lib/store";
 import { instagramProfileHref } from "@/lib/order-message";
 
+const EASE = "cubic-bezier(.22,1,.36,1)";
+
 const NAV = [
   { href: "/cakes", label: "Cakes" },
   { href: "/brownies", label: "Brownies" },
@@ -148,9 +150,11 @@ export function Header() {
 
   // Nav items drop in one after another as the bar arrives.
   const item = (i: number) => ({
-    initial: false as const,
-    animate: { opacity: docked ? 1 : 0, y: docked ? 0 : -14 },
-    transition: { duration: docked ? 0.5 : 0.2, delay: docked ? 0.25 + i * 0.06 : 0 },
+    style: {
+      opacity: docked ? 1 : 0,
+      transform: docked ? "none" : "translateY(-14px)",
+      transition: docked ? `opacity .5s ${EASE} ${0.25 + i * 0.06}s, transform .5s ${EASE} ${0.25 + i * 0.06}s` : `opacity .2s ${EASE}, transform .2s ${EASE}`,
+    },
   });
   const strip = (
     <p className="flex h-9 items-center justify-center gap-2 px-4 text-center text-[12px] font-medium text-forest-900">
@@ -166,10 +170,12 @@ export function Header() {
     <>
       {/* Scrolls away with the page. Folding it up instead would move everything below it. */}
       {!home && <div className="bg-rose-300">{strip}</div>}
-      <motion.header
-        className={clsx("z-40", home ? "pointer-events-none fixed inset-x-0 top-0" : "sticky top-0")}
-        animate={{ y: hidden ? "-100%" : "0%" }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+      <header
+        className={clsx(
+          "z-40 transition-transform duration-450 ease-out-soft",
+          home ? "pointer-events-none fixed inset-x-0 top-0" : "sticky top-0",
+          hidden && "-translate-y-full",
+        )}
       >
         <AnimatePresence initial={false}>
           {home && docked && !hidden && !settings.takingOrders && (
@@ -184,18 +190,16 @@ export function Header() {
           )}
         </AnimatePresence>
         <div className="relative">
-          <motion.div
+          <div
             aria-hidden
             className={clsx(
-              "absolute inset-0 bg-forest-900 transition-shadow duration-300",
+              "absolute inset-0 bg-forest-900 transition-[box-shadow,translate] duration-600 ease-out-soft",
               scrolled && docked && "shadow-[0_10px_30px_-12px_rgb(23_59_53/0.55)]",
+              !docked && "-translate-y-[110%]",
             )}
-            initial={false}
-            animate={{ y: docked ? "0%" : "-110%" }}
-            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
           />
           <div className="pointer-events-auto relative mx-auto flex h-16 max-w-[1200px] items-center justify-between px-3 md:h-[76px] md:px-6">
-            <motion.button
+            <button
               {...item(0)}
               inert={!docked}
               onClick={() => setOpen(true)}
@@ -203,14 +207,14 @@ export function Header() {
               className="grid size-11 place-items-center rounded-full text-cream-50 md:hidden"
             >
               <Menu className="size-6" />
-            </motion.button>
+            </button>
             <DockingLogo home={home} docked={docked} />
             {(
               <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-7 md:flex lg:gap-9" aria-label="Main" inert={!docked}>
                 {NAV.map((n, i) => {
                   const active = !n.href.includes("#") && pathname.startsWith(n.href);
                   return (
-                    <motion.div key={n.href} {...item(i + 1)}>
+                    <div key={n.href} {...item(i + 1)}>
                     <Link href={n.href} className="relative block py-2 text-[15px] font-semibold text-cream-50">
                       <span className="transition-opacity hover:opacity-80">{n.label}</span>
                       {active && (
@@ -220,12 +224,12 @@ export function Header() {
                         />
                       )}
                     </Link>
-                    </motion.div>
+                    </div>
                   );
                 })}
               </nav>
             )}
-            <motion.div {...item(5)} inert={!docked} className="flex items-center gap-2">
+            <div {...item(5)} inert={!docked} className="flex items-center gap-2">
               <Link
                 href="/cakes"
                 aria-label="Search"
@@ -239,10 +243,10 @@ export function Header() {
               <div className="hidden md:block">
                 <WhatsAppButton />
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
-      </motion.header>
+      </header>
 
       <MobileMenu open={open} onClose={() => setOpen(false)} pathname={pathname} />
     </>
@@ -359,22 +363,22 @@ function Scallop() {
 export function TabBar() {
   const pathname = usePathname();
   const { wa } = useStore();
-  const { docked } = useDocked();
+  const { docked, home } = useDocked();
   const tabs = [
-    { href: "/", label: "Home", icon: Home, match: (p: string) => p === "/" },
+    { href: "/", label: "Home", icon: Home, match: () => home },
     { href: "/cakes", label: "Shop", icon: Cake, match: (p: string) => p.startsWith("/cakes") || p.startsWith("/brownies") },
     { href: "/custom", label: "Custom", icon: Sparkles, match: (p: string) => p.startsWith("/custom") },
     { href: "/#flavours", label: "Flavours", icon: Palette, match: () => false },
     { href: wa(), label: "Chat", icon: WhatsAppIcon, match: () => false, external: true },
   ];
   return (
-    <motion.nav
+    <nav
       aria-label="Tabs"
       inert={!docked}
-      initial={false}
-      animate={{ y: docked ? "0%" : "110%" }}
-      transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-forest-800 bg-forest-900 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden"
+      className={clsx(
+        !docked && "translate-y-[110%]",
+        "transition-transform duration-600 ease-out-soft fixed inset-x-0 bottom-0 z-40 border-t border-forest-800 bg-forest-900 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden",
+      )}
     >
       <ul className="flex">
         {tabs.map((t) => {
@@ -395,6 +399,6 @@ export function TabBar() {
           );
         })}
       </ul>
-    </motion.nav>
+    </nav>
   );
 }
