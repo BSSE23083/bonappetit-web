@@ -1,90 +1,79 @@
 /**
- * Plain-text summaries of an order / custom request. Used for the WhatsApp
- * alert to the bakery, the email alert, and the "Send on WhatsApp" button the
- * customer sees after ordering. Safe for both server and browser.
+ * Order messages the customer sends to the bakery on WhatsApp or Instagram.
+ * Nothing is stored: the message itself is the order.
  */
-import type { OrderLine } from "@/db/schema";
 import { rs } from "./data";
 import { prettyDate } from "./dates";
-import { prettyPkMobile } from "./phone";
 
-export type OrderForMessage = {
-  code: string;
-  customerName: string;
-  phone: string;
-  date: string;
-  slot: string;
-  payment: "cod" | "bank";
-  notes?: string;
-  lines: OrderLine[];
+export type CakeOrder = {
+  name: string;
+  size: string;
+  flavour?: string;
+  flavourNote?: string;
+  message?: string;
+  qty: number;
   total: number;
+  date?: string;
+  customer?: string;
+  notes?: string;
+  link?: string;
 };
 
-export function orderLines(lines: OrderLine[]) {
-  return lines
-    .map((l) => {
-      const opts = [l.sizeLabel, l.flavour].filter(Boolean).join(" · ");
-      const msg = l.message ? `\n   Message on cake: “${l.message}”` : "";
-      return `• ${l.qty > 1 ? `${l.qty} × ` : ""}${l.name} (${opts}) – ${rs(l.unitPrice * l.qty)}${msg}`;
-    })
-    .join("\n");
+const line = (label: string, value?: string) => (value ? `• ${label}: ${value}\n` : "");
+
+export function cakeOrderText(o: CakeOrder) {
+  return (
+    `Hi Bon Appétit! I'd like to order:\n\n` +
+    `*${o.qty > 1 ? `${o.qty} × ` : ""}${o.name}*\n` +
+    line("Size", o.size) +
+    line("Flavour", o.flavour) +
+    line("Message on cake", o.message ? `“${o.message}”` : undefined) +
+    line("Price", `${rs(o.total)}${o.qty > 1 ? ` (${o.qty} × ${rs(o.total / o.qty)})` : ""}`) +
+    `\n` +
+    line("Pickup date", o.date ? prettyDate(o.date, { weekday: "long", day: "numeric", month: "long" }) : "please suggest") +
+    line("Name", o.customer) +
+    line("Notes", o.notes) +
+    (o.link ? `\n${o.link}\n` : "") +
+    `\nPlease confirm my order. Thank you!`
+  );
 }
 
-/** Message the bakery receives. */
-export function orderAlertText(o: OrderForMessage, link?: string) {
-  return [
-    `🎂 New order #${o.code}`,
-    orderLines(o.lines),
-    `Pickup: ${prettyDate(o.date, { weekday: "short", day: "numeric", month: "short" })}, ${o.slot}`,
-    `Total: ${rs(o.total)} · ${o.payment === "cod" ? "Cash at pickup" : "Bank transfer"}`,
-    `Customer: ${o.customerName} · ${prettyPkMobile(o.phone)}`,
-    o.notes ? `Notes: ${o.notes}` : "",
-    link ? `Open: ${link}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
-}
-
-/** Message the customer sends from the "Send order on WhatsApp" button. */
-export function orderCustomerText(o: OrderForMessage) {
-  return [
-    `Hi Bon Appétit! I just placed order #${o.code}.`,
-    orderLines(o.lines),
-    `Pickup: ${prettyDate(o.date, { weekday: "short", day: "numeric", month: "short" })}, ${o.slot}`,
-    `Total: ${rs(o.total)} · ${o.payment === "cod" ? "Cash at pickup" : "Bank transfer"}`,
-    `Name: ${o.customerName}`,
-    "",
-    "Extra details / questions: ",
-  ].join("\n");
-}
-
-export type RequestForMessage = {
-  code: string;
-  name: string;
-  phone: string;
+export type CustomOrder = {
   occasion: string;
+  idea?: string;
+  inspiration: string[];
   size: string;
   tiers: string;
   flavour: string;
-  date: string;
-  budget?: string | null;
+  date?: string;
   message?: string;
-  notes?: string;
-  photoCount: number;
+  budget?: string;
+  customer?: string;
 };
 
-export function requestAlertText(r: RequestForMessage, link?: string) {
-  return [
-    `🎨 New custom cake request #${r.code}`,
-    `${r.occasion} · ${r.size} · ${r.tiers} · ${r.flavour}`,
-    `Date: ${prettyDate(r.date, { weekday: "short", day: "numeric", month: "short" })}`,
-    r.budget ? `Budget: ${r.budget}` : "",
-    r.message ? `Message on cake: “${r.message}”` : "",
-    r.notes ? `Idea: ${r.notes}` : "",
-    `${r.photoCount} reference photo${r.photoCount === 1 ? "" : "s"}`,
-    `Customer: ${r.name || "—"} · ${prettyPkMobile(r.phone)}`,
-    link ? `Open: ${link}` : "",
-  ]
-    .filter(Boolean)
-    .join("\n");
+export function customOrderText(o: CustomOrder) {
+  return (
+    `Hi Bon Appétit! I'd like a *custom cake*.\n\n` +
+    line("Occasion", o.occasion) +
+    line("Size", `${o.size} · ${o.tiers}`) +
+    line("Flavour", o.flavour) +
+    line("Message on cake", o.message ? `“${o.message}”` : undefined) +
+    line("Date needed", o.date ? prettyDate(o.date, { weekday: "long", day: "numeric", month: "long" }) : undefined) +
+    line("Budget", o.budget) +
+    line("Name", o.customer) +
+    (o.idea ? `\nMy idea:\n${o.idea}\n` : "") +
+    (o.inspiration.length ? `\nInspiration from your gallery:\n${o.inspiration.join("\n")}\n` : "") +
+    `\nI'll send my reference photos here.`
+  );
+}
+
+/** Instagram can open a DM with the bakery but can't pre-fill text, so the message is copied first. */
+export function instagramDmHref(handle: string) {
+  const h = handle.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/.*$/, "");
+  return h ? `https://ig.me/m/${h}` : "";
+}
+
+export function instagramProfileHref(handle: string) {
+  const h = handle.trim().replace(/^@/, "").replace(/^https?:\/\/(www\.)?instagram\.com\//, "").replace(/\/.*$/, "");
+  return h ? `https://instagram.com/${h}` : "";
 }

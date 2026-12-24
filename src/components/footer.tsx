@@ -11,8 +11,8 @@ export async function Footer({ waveFrom = C.cream50 }: { waveFrom?: string }) {
   const wa = whatsappHref(s.whatsappNumber);
   const ig = s.instagram ? (s.instagram.startsWith("http") ? s.instagram : `https://instagram.com/${s.instagram.replace(/^@/, "")}`) : null;
   const cols = [
-    { h: "Shop", links: [["Cakes", "/cakes"], ["Brownies", "/brownies"], ["Custom cakes", "/custom"], ["My account", "/account"]] },
-    { h: "Help", links: [["Track an order", "/account#track"], ["Pickup info", "/contact"], ["Contact us", "/contact"]] },
+    { h: "Shop", links: [["Cakes", "/cakes"], ["Brownies", "/brownies"], ["Custom cakes", "/custom"], ["Our flavours", "/#flavours"]] },
+    { h: "Help", links: [["How to order", "/contact"], ["Pickup info", "/contact"], ["Contact us", "/contact"]] },
   ];
   return (
     <footer className="pb-24 md:pb-0">

@@ -9,7 +9,9 @@ import { baseCakePrice } from "../lib/data";
  * Prices come from the Bon Appétit price list (Dec 2026); change them any time in Admin › Products.
  */
 /** Bump when the starter catalogue changes; older databases are upgraded once by upgradeCatalog(). */
-export const CATALOG_VERSION = 2;
+export const CATALOG_VERSION = 4;
+/** Version 2 replaced the products and flavours. Version 3 only filled in the Instagram handle. */
+const PRODUCTS_VERSION = 2;
 
 export const DEFAULT_SETTINGS: ShopSettings = {
   takingOrders: true,
@@ -22,7 +24,7 @@ export const DEFAULT_SETTINGS: ShopSettings = {
   whatsappNumber: "923227776944",
   notifyEmail: "",
   phone: "+92 322 7776944",
-  instagram: "",
+  instagram: "bonappetit_pk",
   hours: "Open daily, 9 am – 9 pm",
   pickupAddress: "",
   bankDetails: "",
@@ -79,7 +81,7 @@ const cake = (
   slug,
   name,
   category: "cakes",
-  images: [{ src: `/images/cakes/${slug}.jpg` }],
+  images: [{ src: `/images/menu/${slug}.jpg` }],
   sizes: sizeOptions,
   flavourIds: CAKE_FLAVOURS,
   occasions,
@@ -191,13 +193,30 @@ export async function seedIfEmpty(db: AnyDb) {
  */
 export async function upgradeCatalog(db: AnyDb) {
   const [row] = await db.select().from(schema.settings).where(eq(schema.settings.id, 1));
-  if (!row || (row.data.catalogVersion ?? 1) >= CATALOG_VERSION) return false;
+  const version = row?.data.catalogVersion ?? 1;
+  if (!row || version >= CATALOG_VERSION) return false;
   const old = row.data as ShopSettings & Record<string, unknown>;
   const { orderCutoff: _c, deliveryFee: _d, freeDeliveryOver: _f, ...kept } = old;
   void _c; void _d; void _f;
   const data: ShopSettings = { ...DEFAULT_SETTINGS, ...kept, catalogVersion: CATALOG_VERSION };
   if (!data.whatsappNumber) data.whatsappNumber = DEFAULT_SETTINGS.whatsappNumber;
   if (!data.phone) data.phone = DEFAULT_SETTINGS.phone;
+  if (!data.instagram) data.instagram = DEFAULT_SETTINGS.instagram;
+  if (version >= PRODUCTS_VERSION) {
+    await db.transaction(async (tx) => {
+      // v4: cake photos moved from /images/cakes to /images/menu (fresh names so
+      // browsers and CDNs drop the old copies that still had a green frame).
+      const rows = await tx.select({ id: schema.products.id, images: schema.products.images }).from(schema.products);
+      for (const r of rows) {
+        const images = r.images.map((im) => ({ ...im, src: im.src.replace(/^\/images\/cakes\//, "/images/menu/") }));
+        if (images.some((im, i) => im.src !== r.images[i].src)) {
+          await tx.update(schema.products).set({ images }).where(eq(schema.products.id, r.id));
+        }
+      }
+      await tx.update(schema.settings).set({ data }).where(eq(schema.settings.id, 1));
+    });
+    return true;
+  }
   await db.transaction(async (tx) => {
     await tx.delete(schema.products);
     await tx.delete(schema.flavours);

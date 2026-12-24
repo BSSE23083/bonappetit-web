@@ -37,12 +37,12 @@ export type Flavour = {
 
 /** Occasions shown on the home page and as filters on the cakes page. */
 export const OCCASIONS = [
-  { id: "birthday", label: "Birthday", short: "Birthday", note: "Bright, fun and full of colour", image: "/images/cakes/cherry-blossom-cake.jpg" },
-  { id: "wedding", label: "Wedding & Nikkah", short: "Wedding", note: "Tiered, floral and elegant", image: "/images/cakes/garden-bloom-wedding-cake.jpg" },
-  { id: "anniversary", label: "Anniversary & Love", short: "Anniversary", note: "Hearts, vintage piping, love notes", image: "/images/cakes/vintage-heart-cake.jpg" },
-  { id: "baby", label: "Baby shower & Gender reveal", short: "Baby shower", note: "Pink or blue? Keep them guessing", image: "/images/cakes/gender-reveal-cake.jpg" },
-  { id: "kids", label: "Kids", short: "Kids", note: "Superheroes, doodles and names", image: "/images/cakes/sooperman-cake.jpg" },
-  { id: "congrats", label: "Congratulations", short: "Congrats", note: "Graduations, promotions, every win", image: "/images/cakes/chocolate-loaded-cake.jpg" },
+  { id: "birthday", label: "Birthday", short: "Birthday", note: "Bright, fun and full of colour", image: "/images/menu/cherry-blossom-cake.jpg" },
+  { id: "wedding", label: "Wedding & Nikkah", short: "Wedding", note: "Tiered, floral and elegant", image: "/images/menu/garden-bloom-wedding-cake.jpg" },
+  { id: "anniversary", label: "Anniversary & Love", short: "Anniversary", note: "Hearts, vintage piping, love notes", image: "/images/menu/vintage-heart-cake.jpg" },
+  { id: "baby", label: "Baby shower & Gender reveal", short: "Baby shower", note: "Pink or blue? Keep them guessing", image: "/images/menu/gender-reveal-cake.jpg" },
+  { id: "kids", label: "Kids", short: "Kids", note: "Superheroes, doodles and names", image: "/images/menu/sooperman-cake.jpg" },
+  { id: "congrats", label: "Congratulations", short: "Congrats", note: "Graduations, promotions, every win", image: "/images/menu/chocolate-loaded-cake.jpg" },
 ] as const;
 export type OccasionId = (typeof OCCASIONS)[number]["id"];
 
@@ -51,12 +51,12 @@ export const BASE_CAKE_PRICE: Record<number, number> = { 1: 2700, 2: 5400, 3: 78
 export const baseCakePrice = (lb: number) => BASE_CAKE_PRICE[lb] ?? Math.round(lb * 2600);
 
 export const CUSTOM_GALLERY = [
-  "/images/cakes/white-elegance-cake.jpg",
-  "/images/cakes/doodle-cake.jpg",
-  "/images/cakes/lily-cake.jpg",
-  "/images/cakes/tulip-cake.jpg",
-  "/images/cakes/pearl-cascade-cake.jpg",
-  "/images/cakes/rose-lace-wedding-cake.jpg",
+  "/images/menu/white-elegance-cake.jpg",
+  "/images/menu/doodle-cake.jpg",
+  "/images/menu/lily-cake.jpg",
+  "/images/menu/tulip-cake.jpg",
+  "/images/menu/pearl-cascade-cake.jpg",
+  "/images/menu/rose-lace-wedding-cake.jpg",
 ];
 
 export const rs = (n: number) => `Rs ${Math.round(n).toLocaleString("en-US")}`;

@@ -2,14 +2,16 @@
 
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { useState } from "react";
-import { Calendar, Check, ChevronDown, Clock, Gift, Heart, ShoppingBag, Store, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Calendar, Check, ChevronDown, Clock, Gift, Heart, Store, Users } from "lucide-react";
 import clsx from "clsx";
 import { ProductCard, ProductImage } from "@/components/product-card";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
 import { AnimatedText, Stepper, Switch } from "@/components/ui/controls";
-import { type Flavour, type Product, rs } from "@/lib/data";
-import { useCart } from "@/lib/cart";
+import { OrderButtons } from "@/components/order-buttons";
+import { type Flavour, type Product, productHref, rs } from "@/lib/data";
+import { earliestOrderDate, prettyDate } from "@/lib/dates";
+import { cakeOrderText } from "@/lib/order-message";
 import { useStore } from "@/lib/store";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -25,7 +27,6 @@ function defaultMix(product: Product, flavours: Flavour[], pieces: number): Reco
 }
 
 export function ProductView({ product, related }: { product: Product; related: Product[] }) {
-  const { add } = useCart();
   const { settings, flavoursFor } = useStore();
   const isBox = !!product.mixUpTo;
   const flavours = flavoursFor(product.flavourIds);
@@ -35,7 +36,6 @@ export function ProductView({ product, related }: { product: Product; related: P
   const [flavourId, setFlavourId] = useState(flavours[0]?.id);
   const [message, setMessage] = useState("");
   const [qty, setQty] = useState(1);
-  const [state, setState] = useState<"idle" | "adding" | "added">("idle");
   const [fav, setFav] = useState(false);
   const [gift, setGift] = useState(true);
 
@@ -53,37 +53,50 @@ export function ProductView({ product, related }: { product: Product; related: P
   const mixCount = Object.values(mix).filter((v) => v > 0).length;
   const unit = size.price + (isBox ? 0 : flavour?.surcharge ?? 0);
   const total = unit * qty;
-  const canAdd = !isBox || filled === pieces;
+  const canOrder = !isBox || filled === pieces;
 
-  const onAdd = () => {
-    if (!canAdd || state !== "idle") return;
-    setState("adding");
-    setTimeout(() => {
-      add(
-        {
-          slug: product.slug,
-          category: product.category,
-          name: product.name,
-          image: product.images[0],
-          sizeId: size.id,
-          sizeLabel: size.label,
-          flavourId: isBox ? undefined : flavour?.id,
-          mix: isBox ? Object.fromEntries(Object.entries(mix).filter(([, v]) => v > 0)) : undefined,
-          flavour: isBox
-            ? Object.entries(mix)
-                .filter(([, v]) => v > 0)
-                .map(([id, v]) => `${flavours.find((f) => f.id === id)?.name} ×${v}`)
-                .join(", ")
-            : flavour?.name,
-          message: message.trim() || (isBox && gift ? "Gift note" : undefined),
-          unitPrice: unit,
-        },
-        qty,
-      );
-      setState("added");
-      setTimeout(() => setState("idle"), 1600);
-    }, 450);
+  // Earliest pickup depends on today's date, so it's worked out in the browser after load.
+  const [minDate, setMinDate] = useState("");
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMinDate(earliestOrderDate(settings.orderNoticeDays));
+  }, [settings.orderNoticeDays]);
+  const [date, setDate] = useState("");
+  const [customer, setCustomer] = useState("");
+  const [notes, setNotes] = useState("");
+  const [tried, setTried] = useState(false);
+  const dateError = !date ? "Pick a pickup date" : minDate && date < minDate ? `The earliest pickup is ${prettyDate(minDate)}` : "";
+
+  const check = () => {
+    setTried(true);
+    if (!canOrder) return false;
+    if (dateError) {
+      document.getElementById("pickup-date")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return false;
+    }
+    return true;
   };
+
+  const orderText = () =>
+    cakeOrderText({
+      name: product.name,
+      size: size.label,
+      flavour: isBox
+        ? Object.entries(mix)
+            .filter(([, v]) => v > 0)
+            .map(([id, v]) => `${flavours.find((f) => f.id === id)?.name} ×${v}`)
+            .join(", ")
+        : flavour
+          ? `${flavour.name}${flavour.surcharge ? ` (+${rs(flavour.surcharge)})` : ""}`
+          : undefined,
+      message: message.trim() || (isBox && gift ? "Gift note please" : undefined),
+      qty,
+      total,
+      date,
+      customer: customer.trim() || undefined,
+      notes: notes.trim() || undefined,
+      link: typeof window !== "undefined" ? window.location.origin + productHref(product) : undefined,
+    });
 
   // Classic first, then Seasonal, then Signature (+ surcharge).
   const flavourGroups = [
@@ -301,32 +314,65 @@ export function ProductView({ product, related }: { product: Product; related: P
               </div>
             )}
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              {product.messageOnCake && (
-                <label className="block">
-                  <span className="text-[14px] font-semibold">Message on cake (optional)</span>
-                  <input
-                    value={message}
-                    maxLength={30}
-                    onChange={(e) => setMessage(e.target.value)}
-                    placeholder="e.g. Happy Birthday Sara"
-                    className="mt-2 h-[52px] w-full rounded-xl border border-line-strong bg-white px-4 text-[15px] outline-none transition-shadow placeholder:text-ink-3 focus:border-forest-800 focus:ring-2 focus:ring-forest-800/20"
-                  />
-                  <span className="mt-1.5 block text-[13px] text-ink-2">{message.length}/30 characters</span>
+            {product.messageOnCake && (
+              <label className="mt-6 block">
+                <span className="text-[14px] font-semibold">Message on cake (optional)</span>
+                <input
+                  value={message}
+                  maxLength={30}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="e.g. Happy Birthday Sara"
+                  className={fieldCls}
+                />
+                <span className="mt-1.5 block text-[13px] text-ink-2">{message.length}/30 characters</span>
+              </label>
+            )}
+
+            {/* Your order */}
+            <Block title="Pickup & your details" sub="Pickup only. Orders need at least a day, so the earliest pickup is tomorrow.">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <label className="block" id="pickup-date">
+                  <span className="text-[14px] font-semibold">Pickup date</span>
+                  <span className="relative mt-2 block">
+                    <Calendar className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-forest-800" />
+                    <input
+                      type="date"
+                      min={minDate || undefined}
+                      value={date}
+                      onChange={(e) => setDate(e.target.value)}
+                      aria-invalid={tried && !!dateError}
+                      className={clsx(fieldCls, "mt-0 pl-12", tried && dateError && "border-berry-600 focus:border-berry-600")}
+                    />
+                  </span>
+                  <span className={clsx("mt-1.5 block text-[13px]", tried && dateError ? "font-medium text-berry-600" : "text-ink-2")}>
+                    {tried && dateError ? dateError : minDate ? `Earliest: ${prettyDate(minDate)}` : "Earliest: tomorrow"}
+                  </span>
                 </label>
-              )}
-              <div className="flex items-start gap-3 self-start rounded-xl bg-cream-100 p-4 sm:mt-7">
-                <Calendar className="mt-0.5 size-5 shrink-0 text-forest-800" />
-                <p className="text-[14px] text-ink-2">
-                  Pickup only. You’ll pick your pickup date at checkout. The earliest is <b className="text-ink">tomorrow</b>.
+                <label className="block">
+                  <span className="text-[14px] font-semibold">Your name (optional)</span>
+                  <input value={customer} maxLength={60} autoComplete="name" onChange={(e) => setCustomer(e.target.value)} placeholder="So we know who’s ordering" className={fieldCls} />
+                </label>
+                <label className="block sm:col-span-2">
+                  <span className="text-[14px] font-semibold">Anything else? (optional)</span>
+                  <input value={notes} maxLength={200} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. pickup around 5 pm, candles please" className={fieldCls} />
+                </label>
+              </div>
+            </Block>
+
+            {/* Desktop order row */}
+            <div className="mt-8 hidden md:block">
+              <div className="mb-3 flex items-center justify-between gap-4 rounded-[16px] bg-cream-100 px-4 py-3">
+                <div className="flex items-center gap-3">
+                  <span className="text-[14px] font-semibold">Quantity</span>
+                  <Stepper value={qty} onChange={setQty} />
+                </div>
+                <p className="text-right">
+                  <span className="block text-[12px] text-ink-2">Total</span>
+                  <AnimatedText value={rs(total)} className="text-[22px] font-bold" />
                 </p>
               </div>
-            </div>
-
-            {/* Desktop buy row */}
-            <div className="mt-8 hidden items-center gap-3 md:flex">
-              <Stepper value={qty} onChange={setQty} />
-              <AddButton state={state} canAdd={canAdd} total={total} onAdd={onAdd} />
+              {canOrder ? <OrderButtons text={orderText} check={check} /> : <BoxNotFull />}
+              <p className="mt-3 text-center text-[13px] text-ink-2">Opens WhatsApp with your order typed out. Just press send. We’ll confirm the price and pickup time.</p>
             </div>
             <div className="mt-5 hidden gap-6 rounded-[16px] bg-cream-100 p-4 md:flex">
               <Info icon={Store} a="Pickup only" b={settings.pickupAddress ? settings.pickupAddress : "Address shared on WhatsApp"} />
@@ -335,6 +381,7 @@ export function ProductView({ product, related }: { product: Product; related: P
 
             <Accordion
               items={[
+                ["How ordering works", "Choose your size, flavour and pickup date, then tap Order on WhatsApp. Your order opens in WhatsApp already typed out, so just press send. On Instagram, the order is copied for you to paste in our DMs. We reply to confirm the price, pickup time and payment."],
                 ["Ingredients & allergens", "Made with flour, butter, sugar, eggs, dairy and cocoa. Our kitchen also handles nuts."],
                 ["Storage & care", "Keep refrigerated. Take out 20 minutes before serving. Best enjoyed within 2 days."],
                 ["Pickup", "Pickup only, no delivery. Orders need at least a day, so the earliest pickup is tomorrow. Your cake is packed chilled in our signature green box."],
@@ -344,14 +391,14 @@ export function ProductView({ product, related }: { product: Product; related: P
         </div>
       </section>
 
-      {/* Mobile sticky buy bar */}
+      {/* Mobile sticky order bar */}
       <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white/95 px-5 py-3 shadow-[0_-8px_24px_rgb(42_28_23/0.08)] backdrop-blur md:hidden">
         <div className="flex items-center gap-4">
-          <div>
+          <div className="shrink-0">
             <p className="text-[12px] text-ink-2">Total</p>
             <AnimatedText value={rs(total)} className="text-[20px] font-bold" />
           </div>
-          <AddButton state={state} canAdd={canAdd} total={total} onAdd={onAdd} compact />
+          {canOrder ? <OrderButtons text={orderText} check={check} compact /> : <BoxNotFull />}
         </div>
       </div>
 
@@ -395,57 +442,14 @@ function Info({ icon: Icon, a, b }: { icon: typeof Store; a: string; b: string }
   );
 }
 
-function AddButton({
-  state,
-  canAdd,
-  total,
-  onAdd,
-  compact,
-}: {
-  state: "idle" | "adding" | "added";
-  canAdd: boolean;
-  total: number;
-  onAdd: () => void;
-  compact?: boolean;
-}) {
+const fieldCls =
+  "mt-2 h-[52px] w-full rounded-xl border border-line-strong bg-white px-4 text-[15px] outline-none transition-shadow placeholder:text-ink-3 focus:border-forest-800 focus:ring-2 focus:ring-forest-800/20";
+
+function BoxNotFull() {
   return (
-    <motion.button
-      onClick={onAdd}
-      disabled={!canAdd}
-      whileHover={canAdd ? { scale: 1.02 } : undefined}
-      whileTap={canAdd ? { scale: 0.96 } : undefined}
-      className={clsx(
-        "btn-shine relative flex h-[52px] flex-1 items-center justify-center gap-2 overflow-hidden rounded-full text-[16px] font-semibold text-cream-50 transition-colors disabled:opacity-50",
-        state === "added" ? "bg-success" : "bg-forest-800 hover:bg-forest-900",
-      )}
-    >
-      <AnimatePresence mode="popLayout" initial={false}>
-        {state === "idle" && (
-          <motion.span key="i" className="flex items-center gap-2" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -24, opacity: 0 }}>
-            <ShoppingBag className="size-[18px]" />
-            {canAdd ? (compact ? "Add to cart" : `Add to cart · ${rs(total)}`) : "Fill your box to continue"}
-          </motion.span>
-        )}
-        {state === "adding" && (
-          <motion.span key="a" className="flex items-center gap-2" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -24, opacity: 0 }}>
-            <motion.span
-              className="size-[18px] rounded-full border-2 border-cream-50/40 border-t-cream-50"
-              animate={{ rotate: 360 }}
-              transition={{ repeat: Infinity, duration: 0.7, ease: "linear" }}
-            />
-            Adding…
-          </motion.span>
-        )}
-        {state === "added" && (
-          <motion.span key="d" className="flex items-center gap-2" initial={{ y: 24, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -24, opacity: 0 }}>
-            <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={3} strokeLinecap="round" strokeLinejoin="round">
-              <motion.path d="M20 6 9 17l-5-5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.4 }} />
-            </svg>
-            Added to cart
-          </motion.span>
-        )}
-      </AnimatePresence>
-    </motion.button>
+    <p className="flex h-[52px] w-full items-center justify-center rounded-full bg-cream-200 px-4 text-center text-[15px] font-semibold text-ink-2">
+      Fill your box to order
+    </p>
   );
 }
 

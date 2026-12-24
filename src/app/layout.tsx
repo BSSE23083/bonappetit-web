@@ -25,7 +25,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Bon Appétit · Home-baked cakes & brownies",
     description: "Cakes for every occasion, walnut & cranberry brownies and custom creations. Baked fresh to order, pickup from tomorrow.",
-    images: ["/images/hero-ruffle.jpg"],
+    images: ["/images/tiered-floral.jpg"],
   },
 };
 

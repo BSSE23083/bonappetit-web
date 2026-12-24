@@ -2,13 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { useState } from "react";
-import { Check, Heart, Plus } from "lucide-react";
+import { ArrowRight, Heart } from "lucide-react";
 import clsx from "clsx";
-import { useRouter } from "next/navigation";
 import { type Product, productHref, rs } from "@/lib/data";
-import { useCart } from "@/lib/cart";
 import { useStore } from "@/lib/store";
 
 export function ProductImage({
@@ -38,33 +36,11 @@ export function ProductImage({
 }
 
 export function ProductCard({ product, size = "md" }: { product: Product; size?: "md" | "lg" }) {
-  const { add } = useCart();
-  const [added, setAdded] = useState(false);
   const [fav, setFav] = useState(false);
-  const router = useRouter();
   const { flavoursFor } = useStore();
   const sizes = product.sizes.filter((s) => s.available !== false);
   const from = sizes[0] ?? product.sizes[0];
   const flavours = flavoursFor(product.flavourIds);
-
-  const quickAdd = (e: React.MouseEvent) => {
-    e.preventDefault();
-    // Boxes need their mix chosen, so open the product instead.
-    if (product.mixUpTo || !from) return router.push(productHref(product));
-    add({
-      slug: product.slug,
-      category: product.category,
-      name: product.name,
-      image: product.images[0],
-      sizeId: from.id,
-      sizeLabel: from.label,
-      flavourId: flavours[0]?.id,
-      flavour: flavours[0]?.name,
-      unitPrice: from.price + (flavours[0]?.surcharge ?? 0),
-    });
-    setAdded(true);
-    setTimeout(() => setAdded(false), 1500);
-  };
 
   return (
     <motion.article
@@ -102,7 +78,7 @@ export function ProductCard({ product, size = "md" }: { product: Product; size?:
           <p className="mt-1 truncate text-[13px] text-ink-2">
             {product.category === "cakes" ? `From ${from.label} · ${flavours.length} flavours` : product.short}
           </p>
-          <div className="mt-2.5 flex items-center justify-between">
+          <div className="mt-2 flex h-11 items-center">
             <p className="text-[15px] font-bold md:text-[16px]">
               <span className="text-[12px] font-medium text-ink-3">from </span>
               {rs(from.price)}
@@ -122,29 +98,14 @@ export function ProductCard({ product, size = "md" }: { product: Product; size?:
         </motion.span>
       </motion.button>
 
-      <motion.button
-        onClick={quickAdd}
-        aria-label={`Add ${product.name} to cart`}
-        whileHover={{ scale: 1.06 }}
-        whileTap={{ scale: 0.9 }}
-        layout
-        className={clsx(
-          "absolute bottom-0.5 right-1 flex h-10 items-center justify-center gap-1.5 overflow-hidden rounded-full px-3.5 text-[13px] font-semibold text-cream-50 transition-colors md:h-11 md:px-4 md:text-[14px]",
-          added ? "bg-success" : "bg-forest-800 hover:bg-forest-900",
-        )}
+      {/* Options are chosen on the product page, then sent on WhatsApp */}
+      <Link
+        href={productHref(product)}
+        aria-label={`Order ${product.name}`}
+        className="absolute bottom-0.5 right-1 flex h-10 items-center justify-center gap-1.5 rounded-full bg-forest-800 px-3.5 text-[13px] font-semibold text-cream-50 transition-colors hover:bg-forest-900 md:h-11 md:px-4 md:text-[14px]"
       >
-        <AnimatePresence mode="popLayout" initial={false}>
-          {added ? (
-            <motion.span key="ok" className="flex items-center gap-1.5" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -18, opacity: 0 }}>
-              <Check className="size-4" strokeWidth={3} /> Added
-            </motion.span>
-          ) : (
-            <motion.span key="add" className="flex items-center gap-1.5" initial={{ y: 18, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -18, opacity: 0 }}>
-              <Plus className="size-4" strokeWidth={2.5} /> {product.mixUpTo ? "Build" : "Add"}
-            </motion.span>
-          )}
-        </AnimatePresence>
-      </motion.button>
+        Order <ArrowRight className="size-4" />
+      </Link>
     </motion.article>
   );
 }

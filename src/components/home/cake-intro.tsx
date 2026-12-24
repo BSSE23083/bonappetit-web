@@ -1,0 +1,157 @@
+"use client";
+
+import { motion, useMotionValue, useReducedMotion, useScroll, useTransform } from "motion/react";
+import { useLenis } from "lenis/react";
+import { useEffect, useRef } from "react";
+import { playCake, type CakePlayer } from "@/lib/cake-player";
+import { useIntro } from "@/lib/intro";
+
+/* Made by scripts/intro-frames.mjs. Only the box around the cake is animated;
+   the rest of the scene is one still picture (see .intro-scene in globals.css). */
+const SCENES = {
+  wide: { w: 896, h: 736 },
+  tall: { w: 784, h: 644 },
+};
+const TALL = "(max-aspect-ratio: 4/5)";
+
+/* Where things happen, as a share of the opening's scroll length (330vh).
+   The first section starts rising from the bottom at 0.7, while the cake still
+   turns, and its heading is readable from about 0.78: the screen is never empty. */
+const TURN_END = 0.84;
+const DOCK_AT = 0.64;
+/** With the heading on screen, the cake goes out of focus… */
+const BLUR = [0.78, 0.89];
+/** …and dims, so the text and cards that pass over it are easy to read. */
+const DIM = [0.79, 0.9];
+const DIMMED = 0.28;
+
+/**
+ * Full-screen cake on a turntable that turns with the scroll, then blurs away.
+ * `children` (the first section) has no background of its own: it scrolls up over
+ * the pinned, blurred cake. Only once its cards are on screen does the backdrop
+ * fade to forest green, and it is done before the section's bottom edge shows.
+ */
+export function CakeIntro({ children }: { children: React.ReactNode }) {
+  const reduce = useReducedMotion();
+  const { setPassed, end, setEnd } = useIntro();
+  const stage = useRef<HTMLDivElement>(null);
+  const runway = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const section = useRef<HTMLDivElement>(null);
+  const progress = useMotionValue(0);
+  const blend = useMotionValue(0);
+  const { scrollY } = useScroll();
+  const lenis = useLenis();
+
+  const filter = useTransform(progress, (p) => {
+    const t = Math.min(1, Math.max(0, (p - BLUR[0]) / (BLUR[1] - BLUR[0])));
+    return t > 0 ? `blur(${(t * t * 32).toFixed(2)}px)` : "none";
+  });
+  const cakeOpacity = useTransform(progress, DIM, [1, DIMMED]);
+  const scale = useTransform(progress, [0, BLUR[0], DIM[1]], [1, 1.04, 1.1]);
+  const hint = useTransform(progress, [0, 0.05], [1, 0]);
+  const hintVisibility = useTransform(progress, (p) => (p >= 0.05 ? "hidden" : "visible"));
+
+  // Scroll → progress and nav bar
+  useEffect(() => {
+    const sync = () => {
+      const len = runway.current?.offsetHeight ?? 0;
+      // With reduced motion there is no runway: the opening is just one still screen.
+      setEnd(len || (stage.current?.offsetHeight ?? 0));
+      const p = len ? Math.min(1, Math.max(0, scrollY.get() / len)) : 1;
+      progress.set(p);
+      const vh = stage.current?.offsetHeight ?? 0;
+      const from = len - vh * 0.2;
+      const to = Math.max(from + vh * 0.2, len + (section.current?.offsetHeight ?? 0) - vh);
+      const t = Math.min(1, Math.max(0, (scrollY.get() - from) / (to - from)));
+      blend.set(t * t * (3 - 2 * t));
+      setPassed(p >= DOCK_AT);
+    };
+    sync();
+    const off = scrollY.on("change", sync);
+    window.addEventListener("resize", sync);
+    return () => {
+      off();
+      window.removeEventListener("resize", sync);
+      setPassed(false);
+    };
+  }, [blend, progress, reduce, scrollY, setEnd, setPassed]);
+
+  // Frames
+  useEffect(() => {
+    if (reduce) return;
+    const mq = window.matchMedia(TALL);
+    let player: CakePlayer | undefined;
+    const start = () => {
+      player?.stop();
+      const name = mq.matches ? "tall" : "wide";
+      const conn = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
+      if (canvas.current) player = playCake(canvas.current, name, SCENES[name], !!conn?.saveData);
+      seek();
+    };
+    const seek = () => player?.seek(Math.min(1, progress.get() / TURN_END));
+
+    start();
+    const off = progress.on("change", seek);
+    mq.addEventListener("change", start);
+    return () => {
+      off();
+      mq.removeEventListener("change", start);
+      player?.stop();
+    };
+  }, [progress, reduce]);
+
+  const skip = () => {
+    if (lenis) lenis.scrollTo(end.current, { duration: 4, easing: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2) });
+    else window.scrollTo({ top: end.current, behavior: "smooth" });
+  };
+
+  return (
+    <div className="relative">
+      {/* The track is exactly as tall as the opening and its section, so the pinned stage can never cover what follows. */}
+      <div className="absolute inset-0 motion-reduce:relative motion-reduce:inset-auto">
+      <div ref={stage} className="intro-stage sticky top-0 h-[100lvh] overflow-hidden bg-[#060d0b] motion-reduce:relative">
+        <div className="intro-scene">
+          <picture>
+            <source media={TALL} srcSet="/intro/tall/empty.webp" />
+            <img src="/intro/wide/empty.webp" alt="" className="absolute inset-0 size-full" />
+          </picture>
+        </div>
+        <motion.div
+          className="absolute inset-0 will-change-transform"
+          style={reduce ? undefined : { scale, filter, opacity: cakeOpacity }}
+        >
+          <div className="intro-scene">
+            <picture>
+              <source media={TALL} srcSet="/intro/tall/bg.webp" />
+              <img
+                src="/intro/wide/bg.webp"
+                alt="White pleated cake with dried flowers on a wooden turntable"
+                fetchPriority="high"
+                className="absolute inset-0 size-full"
+              />
+            </picture>
+            <canvas ref={canvas} aria-hidden className="intro-cake" />
+          </div>
+        </motion.div>
+        <motion.div aria-hidden className="absolute inset-0 bg-forest-800 motion-reduce:hidden" style={{ opacity: blend }} />
+
+        <motion.button
+          type="button"
+          onClick={skip}
+          aria-label="Scroll to the shop"
+          style={{ opacity: hint, visibility: hintVisibility }}
+          className="absolute left-1/2 top-[calc(100svh-92px)] flex -translate-x-1/2 flex-col items-center gap-2.5 px-6 py-2 text-cream-100 motion-reduce:hidden"
+        >
+          <span className="text-[13px] font-medium tracking-[0.02em]">Scroll</span>
+          <span aria-hidden className="intro-hint relative block h-9 w-px overflow-hidden bg-cream-100/25" />
+        </motion.button>
+      </div>
+      </div>
+
+      <h1 className="sr-only">Bon Appétit: home-baked cakes and brownies</h1>
+      <div ref={runway} aria-hidden className="pointer-events-none h-[330vh] motion-reduce:h-0" />
+      <div ref={section} className="relative motion-reduce:bg-forest-800">{children}</div>
+    </div>
+  );
+}

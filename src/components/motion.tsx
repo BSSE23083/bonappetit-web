@@ -105,7 +105,7 @@ export function SplitHeading({
   return (
     <Tag ref={ref} className={className} aria-label={text}>
       {words.map((w, i) => (
-        <span key={i} aria-hidden className="inline-block overflow-hidden pb-[0.08em] align-bottom">
+        <span key={i} aria-hidden className="inline-block -mb-[0.16em] overflow-hidden pb-[0.24em] align-bottom">
           <motion.span
             className="inline-block"
             initial={{ y: "110%", rotate: 4 }}

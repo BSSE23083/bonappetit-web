@@ -20,7 +20,7 @@ async function Settings() {
   const s = await getSettings();
   return (
     <div className="mx-auto max-w-[900px]">
-      <PageHead title="Settings" sub="Shop rules, pickup, payments, order alerts and contact details. Changes show on the website right away." />
+      <PageHead title="Settings" sub="Where orders go, pickup rules and contact details. Changes show on the website right away." />
       <SettingsForm s={s} />
     </div>
   );

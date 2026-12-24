@@ -2,19 +2,17 @@
 
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
-import { useRef, useState } from "react";
-import { Calendar, Check, ImagePlus, Info, Upload, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Calendar, Check, Info } from "lucide-react";
 import clsx from "clsx";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
-import { Button, Sticker } from "@/components/ui/button";
+import { Sticker } from "@/components/ui/button";
 import { Chip } from "@/components/ui/controls";
+import { OrderButtons } from "@/components/order-buttons";
 import { CUSTOM_GALLERY, baseCakePrice, rs } from "@/lib/data";
-import { PK_MOBILE_ERROR, parsePkMobile } from "@/lib/phone";
 import { useStore } from "@/lib/store";
-import { prettyDate as fmtDate } from "@/lib/dates";
-import { rememberRequest } from "@/lib/orders";
-import { submitCustomRequest } from "@/app/actions/shop";
-import { shrinkImage } from "@/lib/image-resize";
+import { earliestCustomDate, prettyDate as fmtDate } from "@/lib/dates";
+import { customOrderText } from "@/lib/order-message";
 
 const OCCASIONS = ["Birthday", "Wedding", "Anniversary", "Baby shower", "Graduation", "Other"];
 const SIZES = [
@@ -32,27 +30,29 @@ const BUDGETS = [
   { label: "Rs 12k–20k", max: 20000 },
   { label: "Rs 20k +", max: Infinity },
 ];
-type Photo = { id: string; url: string; name: string; file?: File };
 
-export function CustomRequest({ earliest }: { earliest: string }) {
+export function CustomRequest() {
   const { settings: SETTINGS, flavours: allFlavours } = useStore();
   const FLAVOURS = [
     ...allFlavours.filter((f) => f.kind === "cake" && f.active !== false).map((f) => ({ id: f.id, name: f.name, note: f.note, swatch: f.swatch })),
     { id: "unsure", name: "Not sure yet", note: "The baker will suggest one", swatch: "#EADBBE" },
   ];
-  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [picked, setPicked] = useState<string[]>([]);
   const [occasion, setOccasion] = useState("Birthday");
   const [notes, setNotes] = useState("");
   const [size, setSize] = useState("3");
   const [tiers, setTiers] = useState("1 tier");
   const [flavour, setFlavour] = useState(FLAVOURS[0]?.id ?? "unsure");
   const [date, setDate] = useState("");
-  const minDate = earliest;
+  const [minDate, setMinDate] = useState("");
+  useEffect(() => {
+    // Depends on today's date, so it's worked out in the browser.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setMinDate(earliestCustomDate(SETTINGS.customNoticeDays));
+  }, [SETTINGS.customNoticeDays]);
   const [message, setMessage] = useState("");
   const [name, setName] = useState("");
-  const [phone, setPhone] = useState("");
   const [budget, setBudget] = useState<string | null>(null);
-  const [phoneBlurred, setPhoneBlurred] = useState(false);
   const minBudget = baseCakePrice(parseInt(size, 10) || 1);
   const budgetOk = (b: (typeof BUDGETS)[number]) => b.max >= minBudget;
   const pickSize = (id: string) => {
@@ -61,80 +61,41 @@ export function CustomRequest({ earliest }: { earliest: string }) {
     const chosen = BUDGETS.find((b) => b.label === budget);
     if (chosen && chosen.max < baseCakePrice(lb)) setBudget(null);
   };
-  const [sending, setSending] = useState(false);
-  const [sent, setSent] = useState<string | null>(null);
   const [touched, setTouched] = useState(false);
-  const [drag, setDrag] = useState(false);
-  const [serverError, setServerError] = useState("");
-  const fileRef = useRef<HTMLInputElement>(null);
 
-  const addFiles = async (files: FileList | null) => {
-    if (!files) return;
-    const picked = Array.from(files)
-      .filter((f) => f.type.startsWith("image/"))
-      .slice(0, 5 - photos.length);
-    const next = await Promise.all(
-      picked.map(async (f) => {
-        const small = await shrinkImage(f);
-        return { id: `${f.name}-${f.size}-${f.lastModified}`, url: URL.createObjectURL(small), name: f.name, file: small };
-      }),
-    );
-    setPhotos((p) => [...p, ...next].slice(0, 5));
-  };
-  const pickGallery = (src: string) => {
-    if (photos.length >= 5 || photos.some((p) => p.url === src)) return;
-    setPhotos((p) => [...p, { id: src, url: src, name: "From our gallery" }]);
-  };
+  const togglePick = (src: string) =>
+    setPicked((p) => (p.includes(src) ? p.filter((x) => x !== src) : p.length >= 3 ? p : [...p, src]));
 
   const errors = {
-    photos: photos.length === 0 && notes.trim().length < 10 ? "Add a photo or describe your idea" : "",
-    date: !date ? "Pick a date" : date < minDate ? `Pick a date from ${fmtDate(minDate)}` : "",
-    phone: parsePkMobile(phone) ? "" : PK_MOBILE_ERROR,
+    idea: picked.length === 0 && notes.trim().length < 10 ? "Describe your idea or pick a cake below" : "",
+    date: !date ? "Pick a date" : minDate && date < minDate ? `Pick a date from ${fmtDate(minDate)}` : "",
   };
-  const valid = !errors.photos && !errors.date && !errors.phone;
 
-  const submit = async () => {
+  const check = () => {
     setTouched(true);
-    setServerError("");
-    if (!valid) {
+    if (errors.idea || errors.date) {
       document.querySelector("[data-invalid='true']")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      return;
+      return false;
     }
-    setSending(true);
-    const fd = new FormData();
-    fd.set("name", name);
-    fd.set("phone", parsePkMobile(phone) ?? phone);
-    fd.set("occasion", occasion);
-    fd.set("notes", notes);
-    fd.set("size", SIZES.find((s) => s.id === size)?.label ?? size);
-    fd.set("tiers", tiers);
-    fd.set("flavour", FLAVOURS.find((f) => f.id === flavour)?.name ?? flavour);
-    fd.set("date", date);
-    fd.set("message", message);
-    if (budget) {
-      fd.set("budget", budget);
-      const max = BUDGETS.find((b) => b.label === budget)?.max;
-      if (max && Number.isFinite(max)) fd.set("budgetMax", String(max));
-    }
-    for (const p of photos) {
-      if (p.file) fd.append("photos", p.file, p.file.name);
-      else fd.append("gallery", p.url);
-    }
-    const res = await submitCustomRequest(fd);
-    setSending(false);
-    if (!res.ok) {
-      setServerError(res.error);
-      return;
-    }
-    rememberRequest(res.code);
-    setSent(res.code);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    return true;
   };
 
   const flav = FLAVOURS.find((f) => f.id === flavour);
+  const sizeLabel = SIZES.find((s) => s.id === size)?.label ?? size;
+  const text = () =>
+    customOrderText({
+      occasion,
+      idea: notes.trim() || undefined,
+      inspiration: picked.map((src) => window.location.origin + src),
+      size: sizeLabel,
+      tiers,
+      flavour: flav?.name ?? "Not sure yet",
+      date,
+      message: message.trim() || undefined,
+      budget: budget ?? undefined,
+      customer: name.trim() || undefined,
+    });
   const prettyDate = date ? fmtDate(date) : "Not chosen";
-
-  if (sent) return <Sent id={sent} quoteHours={SETTINGS.quoteHours} advance={SETTINGS.advancePercent} />;
 
   return (
     <>
@@ -168,84 +129,21 @@ export function CustomRequest({ earliest }: { earliest: string }) {
       <section className="mx-auto grid max-w-[1200px] gap-6 px-5 pb-40 pt-8 md:grid-cols-[1fr_380px] md:gap-10 md:px-6 md:pb-24 md:pt-12">
         <div className="flex flex-col gap-5">
           {/* 1 */}
-          <Step n={1} title="Show us your idea" sub="Photos of cakes you love work best. Screenshots are fine." invalid={touched && !!errors.photos}>
-            <div
-              onDragOver={(e) => {
-                e.preventDefault();
-                setDrag(true);
-              }}
-              onDragLeave={() => setDrag(false)}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDrag(false);
-                addFiles(e.dataTransfer.files);
-              }}
-              onClick={() => fileRef.current?.click()}
-              role="button"
-              tabIndex={0}
-              onKeyDown={(e) => e.key === "Enter" && fileRef.current?.click()}
-              className={clsx(
-                "flex cursor-pointer items-center gap-4 rounded-[20px] border-[1.5px] border-dashed p-5 transition-colors md:p-6",
-                drag ? "border-forest-800 bg-forest-100" : "border-forest-600 bg-forest-50 hover:bg-forest-100",
-              )}
-            >
-              <motion.span animate={drag ? { y: -6, scale: 1.1 } : { y: 0, scale: 1 }} className="grid size-14 shrink-0 place-items-center rounded-full bg-white">
-                <Upload className="size-6 text-forest-800" />
-              </motion.span>
-              <span>
-                <span className="block text-[16px] font-semibold text-forest-800">Drag photos here or tap to browse</span>
-                <span className="block text-[13px] text-ink-2">JPG or PNG · up to 5 photos</span>
-              </span>
-              <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" onChange={(e) => addFiles(e.target.files)} />
-            </div>
-
-            <div className="mt-4 flex flex-wrap gap-3">
-              <AnimatePresence>
-                {photos.map((p) => (
-                  <motion.div
-                    key={p.id}
-                    layout
-                    initial={{ opacity: 0, scale: 0.6, rotate: -8 }}
-                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                    exit={{ opacity: 0, scale: 0.6 }}
-                    transition={{ type: "spring", stiffness: 380, damping: 22 }}
-                    className="relative size-[96px] overflow-hidden rounded-2xl md:size-[110px]"
-                  >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={p.url} alt={p.name} className="size-full object-cover" />
-                    <button
-                      onClick={() => setPhotos((ps) => ps.filter((x) => x.id !== p.id))}
-                      aria-label="Remove photo"
-                      className="absolute right-1.5 top-1.5 grid size-7 place-items-center rounded-full bg-ink/70 text-cream-50"
-                    >
-                      <X className="size-3.5" />
-                    </button>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
-              {photos.length > 0 && photos.length < 5 && (
-                <button onClick={() => fileRef.current?.click()} className="grid size-[96px] place-items-center rounded-2xl border-[1.5px] border-dashed border-line-strong text-ink-2 md:size-[110px]">
-                  <span className="flex flex-col items-center gap-1 text-[12px] font-medium">
-                    <ImagePlus className="size-5" /> {photos.length} of 5
-                  </span>
-                </button>
-              )}
-            </div>
-
-            <p className="mt-5 text-[13px] font-semibold text-ink-2">Or pick one we’ve made before</p>
-            <div className="no-scrollbar -mx-1 mt-2 flex gap-2.5 overflow-x-auto px-1 pb-1">
+          <Step n={1} title="Show us your idea" sub="Describe it, or pick up to 3 cakes we’ve made before. You can send your own photos in the WhatsApp chat." invalid={touched && !!errors.idea}>
+            <div className="no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
               {CUSTOM_GALLERY.map((src) => {
-                const on = photos.some((p) => p.url === src);
+                const on = picked.includes(src);
                 return (
                   <motion.button
                     key={src}
                     whileHover={{ y: -3 }}
                     whileTap={{ scale: 0.94 }}
-                    onClick={() => pickGallery(src)}
-                    className={clsx("relative size-[72px] shrink-0 overflow-hidden rounded-xl transition-all", on && "ring-[3px] ring-forest-800 ring-offset-2")}
-                    aria-label="Use as reference"
+                    onClick={() => togglePick(src)}
+                    aria-pressed={on}
+                    className={clsx("relative size-[88px] shrink-0 overflow-hidden rounded-xl transition-all md:size-[100px]", on && "ring-[3px] ring-forest-800 ring-offset-2")}
+                    aria-label="Use as inspiration"
                   >
-                    <Image src={src} alt="" fill sizes="72px" className="object-cover" />
+                    <Image src={src} alt="" fill sizes="100px" className="object-cover" />
                     {on && (
                       <span className="absolute inset-0 grid place-items-center bg-forest-900/40">
                         <Check className="size-6 text-cream-50" strokeWidth={3} />
@@ -255,6 +153,10 @@ export function CustomRequest({ earliest }: { earliest: string }) {
                 );
               })}
             </div>
+            <p className="mt-3 flex items-start gap-2 rounded-xl bg-forest-50 p-3 text-[13px] text-forest-800">
+              <Info className="mt-0.5 size-4 shrink-0" />
+              Have your own photos or screenshots? Send them in the WhatsApp chat right after your request opens.
+            </p>
 
             <p className="mt-6 text-[14px] font-semibold">Occasion</p>
             <div className="mt-2 flex flex-wrap gap-2">
@@ -266,7 +168,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
             </div>
 
             <label className="mt-6 block">
-              <span className="text-[14px] font-semibold">Tell us more {photos.length ? "(optional)" : ""}</span>
+              <span className="text-[14px] font-semibold">Describe your cake {picked.length ? "(optional)" : ""}</span>
               <textarea
                 value={notes}
                 onChange={(e) => setNotes(e.target.value.slice(0, 500))}
@@ -275,7 +177,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
                 className="mt-2 w-full resize-none rounded-xl border border-line-strong bg-white p-4 text-[15px] outline-none placeholder:text-ink-3 focus:border-forest-800 focus:ring-2 focus:ring-forest-800/20"
               />
               <span className="flex justify-between text-[13px]">
-                <FieldError show={touched && !!errors.photos} text={errors.photos} />
+                <FieldError show={touched && !!errors.idea} text={errors.idea} />
                 <span className="ml-auto text-ink-3">{notes.length}/500</span>
               </span>
             </label>
@@ -330,7 +232,7 @@ export function CustomRequest({ earliest }: { earliest: string }) {
           </Step>
 
           {/* 3 */}
-          <Step n={3} title="Date & details" invalid={touched && (!!errors.date || !!errors.phone)}>
+          <Step n={3} title="Date & details" invalid={touched && !!errors.date}>
             <div className="grid gap-4 sm:grid-cols-2">
               <label className="block">
                 <span className="text-[14px] font-semibold">Date needed</span>
@@ -359,29 +261,6 @@ export function CustomRequest({ earliest }: { earliest: string }) {
                   className="mt-2 h-[52px] w-full rounded-xl border border-line-strong bg-white px-4 text-[15px] outline-none placeholder:text-ink-3 focus:border-forest-800 focus:ring-2 focus:ring-forest-800/20"
                 />
                 <span className="mt-1.5 block text-[13px] text-ink-2">{message.length}/30 characters</span>
-              </label>
-              <label className="block">
-                <span className="text-[14px] font-semibold">Mobile number</span>
-                <span
-                  className={clsx(
-                    "mt-2 flex h-[52px] overflow-hidden rounded-xl border bg-white focus-within:ring-2 focus-within:ring-forest-800/20",
-                    (touched || phoneBlurred) && errors.phone ? "border-berry-600" : "border-line-strong focus-within:border-forest-800",
-                  )}
-                >
-                  <span className="grid place-items-center bg-cream-100 px-3.5 text-[15px] font-semibold">+92</span>
-                  <input
-                    inputMode="tel"
-                    value={phone}
-                    autoComplete="tel-national"
-                    maxLength={14}
-                    aria-invalid={(touched || phoneBlurred) && !!errors.phone}
-                    onChange={(e) => setPhone(e.target.value.replace(/[^\d\s+-]/g, ""))}
-                    onBlur={() => phone && setPhoneBlurred(true)}
-                    placeholder="300 1234567"
-                    className="w-full bg-transparent px-3.5 text-[15px] outline-none placeholder:text-ink-3"
-                  />
-                </span>
-                <FieldError show={(touched || phoneBlurred) && !!errors.phone} text={errors.phone} fallback="Our team will contact you on WhatsApp" />
               </label>
               <label className="block">
                 <span className="text-[14px] font-semibold">Your name (optional)</span>
@@ -421,9 +300,9 @@ export function CustomRequest({ earliest }: { earliest: string }) {
               <h2 className="font-display text-[24px] font-bold">Your request</h2>
               <dl className="mt-4 space-y-2.5 text-[15px]">
                 {[
-                  ["Photos", photos.length ? `${photos.length} added` : "None yet"],
+                  ["Inspiration", picked.length ? `${picked.length} picked` : "—"],
                   ["Occasion", occasion],
-                  ["Size", `${SIZES.find((s) => s.id === size)?.label} · ${tiers}`],
+                  ["Size", `${sizeLabel} · ${tiers}`],
                   ["Flavour", flav?.name ?? "—"],
                   ["Date", prettyDate],
                   ["Message", message || "—"],
@@ -441,25 +320,18 @@ export function CustomRequest({ earliest }: { earliest: string }) {
               <div className="my-5 h-px bg-forest-600" />
               <p className="flex gap-2.5 rounded-2xl bg-forest-900 p-3.5 text-[13px] text-forest-100">
                 <Info className="mt-0.5 size-4 shrink-0 text-rose-300" />
-                This is a request, not an order. Our team will contact you with a price, and you pay only after you accept it.
+                Your request opens in WhatsApp, already typed out. Press send, add your photos, and our team will reply within {SETTINGS.quoteHours} hours with a price.
               </p>
-              {serverError && (
-                <p role="alert" className="mt-4 rounded-xl bg-berry-50 p-3 text-[14px] font-medium text-berry-600">
-                  {serverError}
-                </p>
-              )}
               <div className="mt-5 hidden md:block">
-                <SubmitButton sending={sending} onClick={submit} />
+                <OrderButtons text={text} check={check} label="Send on WhatsApp" />
               </div>
-              <p className="mt-3 hidden text-center text-[13px] text-forest-100 md:block">Our team will contact you within {SETTINGS.quoteHours} hours</p>
             </div>
           </Reveal>
         </aside>
       </section>
 
       <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white/95 px-5 py-3 backdrop-blur md:hidden">
-        {serverError && <p className="mb-2 text-center text-[13px] font-medium text-berry-600">{serverError}</p>}
-        <SubmitButton sending={sending} onClick={submit} dark />
+        <OrderButtons text={text} check={check} compact />
       </div>
     </>
   );
@@ -500,100 +372,5 @@ function FieldError({ show, text, fallback }: { show: boolean; text: string; fal
         </motion.span>
       ) : null}
     </AnimatePresence>
-  );
-}
-
-function SubmitButton({ sending, onClick, dark }: { sending: boolean; onClick: () => void; dark?: boolean }) {
-  return (
-    <motion.button
-      onClick={onClick}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.96 }}
-      disabled={sending}
-      className={clsx(
-        "btn-shine flex h-[52px] w-full items-center justify-center gap-2 rounded-full text-[16px] font-semibold",
-        dark ? "bg-forest-800 text-cream-50" : "bg-cream-50 text-forest-900",
-      )}
-    >
-      {sending ? (
-        <>
-          <motion.span className="size-[18px] rounded-full border-2 border-current border-t-transparent" animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.7, ease: "linear" }} />
-          Sending…
-        </>
-      ) : (
-        "Send request"
-      )}
-    </motion.button>
-  );
-}
-
-function Sent({ id, quoteHours, advance }: { id: string; quoteHours: number; advance: number }) {
-  const steps = [
-    ["Request sent", "Just now", true],
-    ["Our team contacts you", `Within ${quoteHours} hours, with a price`, false],
-    [`Pay ${advance}% advance`, "Books your date", false],
-    ["Baked & ready for pickup", "On your chosen date", false],
-  ] as const;
-  return (
-    <section className="mx-auto flex max-w-[560px] flex-col items-center px-5 pb-40 pt-14 text-center md:pb-24">
-      <motion.div
-        initial={{ scale: 0, rotate: -30 }}
-        animate={{ scale: 1, rotate: 0 }}
-        transition={{ type: "spring", stiffness: 260, damping: 16 }}
-        className="grid size-24 place-items-center rounded-full bg-forest-800"
-      >
-        <svg viewBox="0 0 24 24" className="size-12 text-cream-50" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
-          <motion.path d="M20 6 9 17l-5-5" initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ delay: 0.35, duration: 0.5 }} />
-        </svg>
-      </motion.div>
-      <SplitHeading as="h1" immediate delay={0.3} text="Request sent!" className="display-lg mt-6 text-[44px] text-forest-900" />
-      <Reveal delay={0.5}>
-        <p className="mt-3 text-[16px] text-ink-2">Our team will contact you within {quoteHours} hours on WhatsApp. Your price will also show up here.</p>
-        <p className="mt-4 inline-flex gap-2 rounded-full bg-cream-100 px-4 py-2 text-[14px]">
-          Request <b>#{id}</b>
-        </p>
-      </Reveal>
-      <Reveal delay={0.65} className="mt-8 w-full">
-        <div className="rounded-[24px] border border-line bg-white p-6 text-left">
-          <p className="text-[16px] font-bold">What happens next</p>
-          <ol className="mt-4">
-            {steps.map(([a, b, done], i) => (
-              <li key={a} className="flex gap-4">
-                <div className="flex flex-col items-center">
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    transition={{ delay: 0.8 + i * 0.15, type: "spring", stiffness: 400, damping: 18 }}
-                    className={clsx("grid size-6 place-items-center rounded-full", done ? "bg-forest-800 text-cream-50" : "border-2 border-line-strong bg-white")}
-                  >
-                    {done && <Check className="size-3.5" strokeWidth={3} />}
-                  </motion.span>
-                  {i < steps.length - 1 && (
-                    <motion.span
-                      initial={{ scaleY: 0 }}
-                      animate={{ scaleY: 1 }}
-                      transition={{ delay: 0.9 + i * 0.15, duration: 0.4 }}
-                      className={clsx("h-8 w-0.5 origin-top", done ? "bg-forest-800" : "bg-line")}
-                    />
-                  )}
-                </div>
-                <div className="pb-4">
-                  <p className={clsx("text-[15px] font-semibold", !done && "text-ink-2")}>{a}</p>
-                  <p className="text-[13px] text-ink-3">{b}</p>
-                </div>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </Reveal>
-      <Reveal delay={0.8} className="mt-6 flex w-full flex-col gap-2">
-        <Button href={`/request/${id}`} arrow>
-          View my request
-        </Button>
-        <Button href="/" variant="ghost">
-          Back to home
-        </Button>
-      </Reveal>
-    </section>
   );
 }

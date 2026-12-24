@@ -11,10 +11,11 @@ export const metadata: Metadata = { title: "Pickup & contact" };
 export default async function ContactPage() {
   const s = await getSettings();
   const cards = [
-    { icon: Store, t: "Pickup only", b: "We don’t deliver at the moment. Every order is collected from our kitchen in a 2-hour slot you choose at checkout. Cakes are packed chilled in our green box." },
+    { icon: MessageCircle, t: "How to order", b: `Choose a cake, its size, flavour and pickup date, then tap Order on WhatsApp. Your order opens already typed out, so just press send. On Instagram (@${s.instagram.replace(/^@/, "") || "bonappetit_pk"}) the order is copied for you to paste in our DMs. We reply to confirm the price and pickup time.` },
+    { icon: Store, t: "Pickup only", b: "We don’t deliver at the moment. Every order is collected from our kitchen at a time we agree on WhatsApp. Cakes are packed chilled in our green box." },
     { icon: Clock, t: "Order times", b: `Orders need at least a day, so the earliest pickup is tomorrow. Custom cakes need ${s.customNoticeDays} days’ notice and start at ${s.customMinLb} lb.` },
     { icon: MapPin, t: "Where to collect", b: s.pickupAddress ? `From our kitchen: ${s.pickupAddress}.` : "We’ll share the exact pickup address on WhatsApp when we confirm your order." },
-    { icon: RotateCcw, t: "Changes & refunds", b: "Free cancellation up to 24 hours before pickup. Custom-cake advances are refundable until baking starts. Message us for any change." },
+    { icon: RotateCcw, t: "Changes & refunds", b: "Free cancellation up to 24 hours before pickup. Custom-cake advances are refundable until baking starts. Message us on WhatsApp for any change." },
   ];
   return (
     <>

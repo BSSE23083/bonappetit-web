@@ -11,7 +11,7 @@ export default function LoginPage() {
         <div className="flex flex-col items-center text-center">
           <Image src="/images/logo.png" alt="Bon Appétit" width={110} height={116} priority />
           <h1 className="mt-6 font-display text-[32px] font-bold text-cream-50">Baker dashboard</h1>
-          <p className="mt-1 text-[15px] text-forest-100">Manage orders, quotes and your menu.</p>
+          <p className="mt-1 text-[15px] text-forest-100">Manage your menu, flavours and shop settings.</p>
         </div>
         <LoginForm />
       </div>

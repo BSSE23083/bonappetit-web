@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { AnimatePresence, motion, useMotionValueEvent, useScroll } from "motion/react";
 import { useState } from "react";
 import { MessageCircle, X } from "lucide-react";
+import { useDocked } from "@/lib/intro";
 import { useStore } from "@/lib/store";
 
 /**
@@ -14,11 +15,12 @@ import { useStore } from "@/lib/store";
 export function Mascot() {
   const pathname = usePathname();
   const { wa } = useStore();
+  const { home, end } = useDocked();
   const { scrollY } = useScroll();
   const [show, setShow] = useState(false);
   const [dismissed, setDismissed] = useState(false);
-  useMotionValueEvent(scrollY, "change", (y) => setShow(y > 420));
-  const quietPage = pathname.startsWith("/checkout") || pathname.startsWith("/order");
+  useMotionValueEvent(scrollY, "change", (y) => setShow(y > (home ? end.current + 700 : 420)));
+  const quietPage = pathname.startsWith("/custom");
   const visible = show && !dismissed && !quietPage;
 
   return (

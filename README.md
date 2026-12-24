@@ -3,8 +3,8 @@
 Customer website + baker panel (admin) + database for Bon Appétit.
 Built with Next.js 16, Tailwind CSS 4, Motion, Drizzle ORM and Postgres.
 
-- **Customer site:** shop cakes by occasion (priced by size in lb, flavour as an option) and brownies, cart, pickup-only checkout (from tomorrow) with Pakistani mobile validation, a "send order on WhatsApp" link, order tracking, custom-cake requests with reference photos and size-aware budgets, and quote accept/decline.
-- **Baker panel (`/admin`):** dashboard, orders (status flow, paid, WhatsApp, print ticket), custom requests and a quote builder, products (photos, sizes, flavours, occasions, sold-out sizes), flavours (Classic, Seasonal, Signature), availability calendar (daily cake limits, closed days), and shop settings. New orders are emailed and sent to WhatsApp (see DEPLOY.md, step 5).
+- **Customer site:** shop cakes by occasion (priced by size in lb, flavour as an option) and brownies, an "Our flavours" section, and custom-cake requests. Orders aren't stored: **Order on WhatsApp** opens a chat with the bakery with the whole order typed out, and **Instagram** copies it and opens a DM. Pickup only, from tomorrow.
+- **Baker panel (`/admin`):** products (photos, sizes, flavours, occasions, sold-out sizes), flavours (Classic, Seasonal, Signature) and shop settings (WhatsApp number, Instagram, pickup rules).
 
 ## Run it on your laptop
 
@@ -36,14 +36,15 @@ See **[DEPLOY.md](DEPLOY.md)**.
 ## Where things live
 
 ```
-src/app/(shop)/        customer pages (home, cakes, brownies, custom, cart, checkout, order, request, account, contact)
+src/app/(shop)/        customer pages (home, cakes, brownies, custom, contact)
 src/app/admin/         baker panel; login is outside the (panel) group
-src/app/actions/       customer server actions (place order, custom request, quote reply, tracking)
 src/app/admin/actions.ts  admin server actions (all protected by requireAdmin)
 src/db/                schema, connection, starter data
-src/lib/               pricing, dates, availability, auth, uploads, queries
-src/components/        UI (shop, cart, custom, admin, motion)
+src/lib/               order messages, dates, auth, uploads, queries
+src/components/        UI (shop, custom, order buttons, admin, motion)
 drizzle/               SQL migrations
 scripts/db-setup.ts    migrate + seed
+scripts/intro-frames.mjs  rebuilds the home-page cake opening (public/intro) from a turntable video
+scripts/intro-motion.py   then run this: measures the turn so slow scrolling stays smooth
 src/proxy.ts           sends signed-out visitors from /admin to the login page
 ```

@@ -2,9 +2,9 @@
 
 import { eq } from "drizzle-orm";
 import { redirect } from "next/navigation";
-import { refresh, updateTag } from "next/cache";
+import { updateTag } from "next/cache";
 import { getDb, schema } from "@/db";
-import { ORDER_STATUSES, REQUEST_STATUSES, type OrderStatus, type ProductImage, type QuoteLine, type ShopSettings, type SizeOption } from "@/db/schema";
+import type { ProductImage, ShopSettings, SizeOption } from "@/db/schema";
 import { checkCredentials, createSession, destroySession, requireAdmin } from "@/lib/auth";
 import { saveImage } from "@/lib/storage";
 import { getSettings } from "@/lib/queries";
@@ -36,61 +36,6 @@ export async function login(_prev: { error: string } | null, form: FormData): Pr
 export async function logout() {
   await destroySession();
   redirect("/admin/login");
-}
-
-/* ---------------------------------------------------------------- Orders */
-
-export async function setOrderStatus(code: string, status: OrderStatus): Promise<Result> {
-  await requireAdmin();
-  if (!ORDER_STATUSES.includes(status)) return { ok: false, error: "Unknown status" };
-  const db = await getDb();
-  await db.update(schema.orders).set({ status }).where(eq(schema.orders.code, code));
-  refresh();
-  return { ok: true };
-}
-
-export async function setOrderPaid(code: string, paid: boolean): Promise<Result> {
-  await requireAdmin();
-  const db = await getDb();
-  await db.update(schema.orders).set({ paid }).where(eq(schema.orders.code, code));
-  refresh();
-  return { ok: true };
-}
-
-/* ---------------------------------------------------------------- Custom requests */
-
-export async function sendQuote(
-  code: string,
-  input: { lines: QuoteLine[]; delivery: number; advancePercent: number; validHours: number; message: string },
-): Promise<Result> {
-  await requireAdmin();
-  const lines = (input.lines ?? [])
-    .map((l) => ({ label: String(l.label).trim().slice(0, 80), amount: Math.max(0, Math.round(Number(l.amount) || 0)) }))
-    .filter((l) => l.label && l.amount > 0);
-  if (!lines.length) return { ok: false, error: "Add at least one line with a price" };
-  const delivery = 0; // pickup only
-  const advancePercent = Math.min(100, Math.max(0, Math.round(Number(input.advancePercent) || 0)));
-  const validHours = Math.min(24 * 14, Math.max(1, Math.round(Number(input.validHours) || 48)));
-  const total = lines.reduce((s, l) => s + l.amount, 0) + delivery;
-  const db = await getDb();
-  await db
-    .update(schema.customRequests)
-    .set({
-      status: "Quote sent",
-      quote: { lines, delivery, total, advancePercent, validHours, message: String(input.message ?? "").slice(0, 1000), sentAt: new Date().toISOString() },
-    })
-    .where(eq(schema.customRequests.code, code));
-  refresh();
-  return { ok: true, message: "Quote sent" };
-}
-
-export async function setRequestStatus(code: string, status: (typeof REQUEST_STATUSES)[number]): Promise<Result> {
-  await requireAdmin();
-  if (!REQUEST_STATUSES.includes(status)) return { ok: false, error: "Unknown status" };
-  const db = await getDb();
-  await db.update(schema.customRequests).set({ status }).where(eq(schema.customRequests.code, code));
-  refresh();
-  return { ok: true };
 }
 
 /* ---------------------------------------------------------------- Products */
@@ -222,39 +167,6 @@ export async function saveFlavour(form: FormData): Promise<Result> {
   }
   updateTag("flavours");
   return { ok: true, message: "Saved" };
-}
-
-/* ---------------------------------------------------------------- Availability */
-
-export async function saveDay(date: string, input: { closed: boolean; cakeLimit: number | null; customAllowed: boolean; note: string }): Promise<Result> {
-  await requireAdmin();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { ok: false, error: "Bad date" };
-  const settings = await getSettings();
-  const limit = input.cakeLimit == null || Number.isNaN(Number(input.cakeLimit)) ? null : Math.max(0, Math.round(Number(input.cakeLimit)));
-  const db = await getDb();
-  const isDefault = !input.closed && (limit == null || limit === settings.dailyCakeLimit) && input.customAllowed && !input.note.trim();
-  if (isDefault) await db.delete(schema.availability).where(eq(schema.availability.date, date));
-  else
-    await db
-      .insert(schema.availability)
-      .values({ date, closed: input.closed, cakeLimit: limit, customAllowed: input.customAllowed, note: input.note.slice(0, 120) })
-      .onConflictDoUpdate({ target: schema.availability.date, set: { closed: input.closed, cakeLimit: limit, customAllowed: input.customAllowed, note: input.note.slice(0, 120) } });
-  refresh();
-  return { ok: true, message: "Saved" };
-}
-
-export async function closeRange(from: string, to: string, note: string): Promise<Result> {
-  await requireAdmin();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || to < from) return { ok: false, error: "Pick a valid date range" };
-  const db = await getDb();
-  const rows = [];
-  for (let d = new Date(from + "T00:00:00Z"); d.toISOString().slice(0, 10) <= to && rows.length < 92; d.setUTCDate(d.getUTCDate() + 1)) {
-    rows.push({ date: d.toISOString().slice(0, 10), closed: true, customAllowed: false, note: note.slice(0, 120) });
-  }
-  for (const r of rows)
-    await db.insert(schema.availability).values(r).onConflictDoUpdate({ target: schema.availability.date, set: { closed: true, customAllowed: false, note: r.note } });
-  refresh();
-  return { ok: true, message: `Closed ${rows.length} day${rows.length === 1 ? "" : "s"}` };
 }
 
 /* ---------------------------------------------------------------- Settings */

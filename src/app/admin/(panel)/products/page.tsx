@@ -56,7 +56,7 @@ async function Products({ searchParams }: PageProps<"/admin/products">) {
                 </p>
                 <p className="text-[12px] text-ink-3">
                   {p.badge ? `${p.badge} · ` : ""}
-                  {p.sold30} sold in 30 days{p.active ? "" : " · hidden"}
+                  {p.category === "cakes" ? `${p.occasions.length ? p.occasions.join(", ") : "no occasion"}` : "brownies"}{p.active ? "" : " · hidden"}
                 </p>
               </div>
               <div className="flex flex-col items-center gap-1">

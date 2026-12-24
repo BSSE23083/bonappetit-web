@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import { Providers } from "@/components/providers";
 import { Header, TabBar } from "@/components/header";
 import { Mascot } from "@/components/mascot";
-import { CartToast, ScrollProgress } from "@/components/chrome";
+import { ScrollProgress } from "@/components/chrome";
+import { IntroProvider } from "@/lib/intro";
 import { StoreProvider } from "@/lib/store";
 import { getFlavours, getSettings } from "@/lib/queries";
 
@@ -11,7 +12,10 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
   return (
     <StoreProvider value={{ settings, flavours }}>
       <Providers>
-        <ScrollProgress />
+        <IntroProvider>
+        <Suspense fallback={null}>
+          <ScrollProgress />
+        </Suspense>
         <Suspense fallback={<div className="sticky top-0 z-40 h-[100px] bg-forest-900 md:h-[112px]" />}>
           <Header />
         </Suspense>
@@ -19,10 +23,10 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         <Suspense fallback={null}>
           <Mascot />
         </Suspense>
-        <CartToast />
         <Suspense fallback={null}>
           <TabBar />
         </Suspense>
+        </IntroProvider>
       </Providers>
     </StoreProvider>
   );

@@ -4,8 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { motion } from "motion/react";
 import clsx from "clsx";
-import { setOrderPaid, setOrderStatus, setProductActive, setRequestStatus, setTakingOrders } from "@/app/admin/actions";
-import type { OrderStatus, RequestStatus } from "@/db/schema";
+import { setProductActive, setTakingOrders } from "@/app/admin/actions";
 
 /** Generic async button for one admin action, with a pending state. */
 export function ActionButton({
@@ -104,52 +103,3 @@ export function ProductActiveToggle({ slug, initial }: { slug: string; initial: 
   );
 }
 
-export function StatusButtons({ code, status, paid, payment }: { code: string; method?: "delivery" | "pickup"; status: OrderStatus; paid: boolean; payment: "cod" | "bank" }) {
-  const flow: OrderStatus[] = ["Placed", "Confirmed", "Baking", "Ready", "Picked up"];
-  const i = flow.indexOf(status);
-  const next = i >= 0 && i < flow.length - 1 ? flow[i + 1] : null;
-  const label: Partial<Record<OrderStatus, string>> = {
-    Confirmed: "Confirm order",
-    Baking: "Start baking",
-    Ready: "Mark ready for pickup",
-    "Picked up": "Mark picked up",
-  };
-  return (
-    <div className="flex flex-col gap-2">
-      {next && status !== "Cancelled" && (
-        <ActionButton run={() => setOrderStatus(code, next)} className="h-12 w-full text-[15px]">
-          {label[next] ?? next}
-        </ActionButton>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {status !== "Cancelled" && (
-          <ActionButton run={() => setOrderPaid(code, !paid)} variant="secondary" className="flex-1">
-            {paid ? "Mark unpaid" : payment === "bank" ? "Transfer received" : "Mark paid"}
-          </ActionButton>
-        )}
-        {i > 0 && status !== "Cancelled" && (
-          <ActionButton run={() => setOrderStatus(code, flow[i - 1])} variant="ghost">
-            Undo step
-          </ActionButton>
-        )}
-      </div>
-      {status !== "Cancelled" && status !== "Picked up" ? (
-        <ActionButton run={() => setOrderStatus(code, "Cancelled")} variant="danger" confirm="Cancel this order? The customer will see it as cancelled.">
-          Cancel order
-        </ActionButton>
-      ) : status === "Cancelled" ? (
-        <ActionButton run={() => setOrderStatus(code, "Placed")} variant="ghost">
-          Restore order
-        </ActionButton>
-      ) : null}
-    </div>
-  );
-}
-
-export function RequestStatusButton({ code, to, children, variant }: { code: string; to: RequestStatus; children: React.ReactNode; variant?: "primary" | "secondary" | "danger" | "ghost" }) {
-  return (
-    <ActionButton run={() => setRequestStatus(code, to)} variant={variant}>
-      {children}
-    </ActionButton>
-  );
-}

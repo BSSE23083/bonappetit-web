@@ -4,18 +4,14 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { CalendarDays, Cake, ExternalLink, LayoutDashboard, ListOrdered, LogOut, Menu, Palette, Settings, Sparkles, X } from "lucide-react";
+import { Cake, ExternalLink, LogOut, Menu, Palette, Settings, X } from "lucide-react";
 import { useState } from "react";
 import clsx from "clsx";
 import { logout } from "@/app/admin/actions";
 
 const ITEMS = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard, exact: true },
-  { href: "/admin/orders", label: "Orders", icon: ListOrdered },
-  { href: "/admin/requests", label: "Custom requests", icon: Sparkles },
   { href: "/admin/products", label: "Products", icon: Cake },
   { href: "/admin/flavours", label: "Flavours", icon: Palette },
-  { href: "/admin/availability", label: "Availability", icon: CalendarDays },
   { href: "/admin/settings", label: "Settings", icon: Settings },
 ];
 
@@ -28,7 +24,7 @@ export function AdminNav() {
   const list = (onNav?: () => void) => (
     <nav className="flex flex-col gap-1">
       {ITEMS.map((it) => {
-        const on = isActive(pathname, it.href, it.exact);
+        const on = isActive(pathname, it.href);
         return (
           <Link key={it.href} href={it.href} onClick={onNav} className={clsx("relative flex h-11 items-center gap-3 rounded-xl px-3 text-[15px] font-semibold", on ? "text-cream-50" : "text-forest-100 hover:text-cream-50")}>
             {on && <motion.span layoutId="admin-nav" className="absolute inset-0 rounded-xl bg-forest-800" transition={{ type: "spring", stiffness: 420, damping: 34 }} />}
@@ -57,7 +53,7 @@ export function AdminNav() {
     <>
       {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-dvh w-[248px] shrink-0 flex-col bg-forest-900 px-3 py-6 lg:flex">
-        <Link href="/admin" className="mb-6 flex items-center gap-3 px-2">
+        <Link href="/admin/products" className="mb-6 flex items-center gap-3 px-2">
           <Image src="/images/logo.png" alt="Bon Appétit" width={44} height={46} />
           <span>
             <span className="block text-[15px] font-bold text-cream-50">Baker panel</span>
@@ -73,7 +69,7 @@ export function AdminNav() {
         <button onClick={() => setOpen(true)} aria-label="Open menu" className="grid size-10 place-items-center rounded-full text-cream-50">
           <Menu className="size-5" />
         </button>
-        <Link href="/admin" className="flex items-center gap-2">
+        <Link href="/admin/products" className="flex items-center gap-2">
           <Image src="/images/logo.png" alt="Bon Appétit" width={32} height={34} />
           <span className="text-[14px] font-bold text-cream-50">Baker panel</span>
         </Link>
