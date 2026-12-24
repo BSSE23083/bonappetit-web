@@ -127,7 +127,7 @@ export function CustomRequest() {
       </section>
 
       <section className="mx-auto grid max-w-[1200px] gap-6 px-5 pb-40 pt-8 md:grid-cols-[1fr_380px] md:gap-10 md:px-6 md:pb-24 md:pt-12">
-        <div className="flex flex-col gap-5">
+        <div className="flex min-w-0 flex-col gap-5">
           {/* 1 */}
           <Step n={1} title="Show us your idea" sub="Describe it, or pick up to 3 cakes we’ve made before. You can send your own photos in the WhatsApp chat." invalid={touched && !!errors.idea}>
             <div className="no-scrollbar -mx-1 flex gap-2.5 overflow-x-auto px-1 pb-1">
@@ -330,7 +330,7 @@ export function CustomRequest() {
         </aside>
       </section>
 
-      <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white/95 px-5 py-3 backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white px-5 py-3 md:hidden">
         <OrderButtons text={text} check={check} compact />
       </div>
     </>
@@ -347,7 +347,7 @@ function Step({ n, title, sub, children, invalid }: { n: number; title: string; 
         className={clsx("rounded-[24px] border bg-white p-5 md:p-7", invalid ? "border-berry-600" : "border-line")}
       >
         <div className="mb-5 flex items-center gap-3.5">
-          <span className="grid size-9 place-items-center rounded-full bg-forest-800 text-[14px] font-bold text-cream-50">{n}</span>
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-forest-800 text-[14px] font-bold text-cream-50">{n}</span>
           <div>
             <h2 className="font-display text-[22px] font-bold md:text-[24px]">{title}</h2>
             {sub && <p className="text-[13px] text-ink-2">{sub}</p>}

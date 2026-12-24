@@ -44,28 +44,38 @@
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Safari paints its own bars (clock, address bar) in the page's background colour, so
+   that is dark; the cream comes from the wrapper in each layout. */
 html {
-  background: var(--color-cream-50);
+  background: var(--color-forest-900);
+  /* Up and down only: nothing may widen the page */
+  overflow-x: clip;
 }
 
 body {
-  background: var(--color-cream-50);
+  background: var(--color-forest-900);
   color: var(--color-ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
 }
 
-/* Lenis smooth scroll */
-html.lenis,
-html.lenis body {
-  height: auto;
+/* iPhones zoom in on fields with smaller text, and the zoomed page then slides sideways */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 }
-.lenis.lenis-smooth {
-  scroll-behavior: auto !important;
+/* iPhone date fields are otherwise wider than their box */
+input[type="date"] {
+  min-width: 0;
+  -webkit-appearance: none;
+  appearance: none;
 }
-.lenis.lenis-smooth [data-lenis-prevent] {
-  overscroll-behavior: contain;
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
 }
 
 ::selection {
@@ -179,6 +189,33 @@ html.lenis body {
   }
 }
 
+/* Ticker strip and mascot: CSS animations keep running smoothly while the page scrolls */
+.ticker {
+  animation: ticker 24s linear infinite;
+}
+@keyframes ticker {
+  to {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+.mascot-sway {
+  animation: mascot-sway 4.6s ease-in-out infinite;
+}
+@keyframes mascot-sway {
+  0%,
+  26%,
+  52%,
+  100% {
+    transform: rotate(0deg);
+  }
+  13% {
+    transform: rotate(-6deg);
+  }
+  39% {
+    transform: rotate(-4deg);
+  }
+}
+
 /* Hide scrollbars on horizontal rails */
 .no-scrollbar {
   scrollbar-width: none;
@@ -188,6 +225,9 @@ html.lenis body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .reveal {
+    transform: none !important;
+  }
   *,
   *::before,
   *::after {

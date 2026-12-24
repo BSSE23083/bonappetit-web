@@ -20,14 +20,17 @@ export function Mascot() {
   const [show, setShow] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   useMotionValueEvent(scrollY, "change", (y) => setShow(y > (home ? end.current + 700 : 420)));
-  const quietPage = pathname.startsWith("/custom");
+  // These pages have their own order buttons at the bottom; the helper would cover them.
+  const quietPage = /^\/(custom|(cakes|brownies)\/.)/.test(pathname);
   const visible = show && !dismissed && !quietPage;
 
   return (
     <AnimatePresence>
       {visible && (
+        // The outer box cuts off whatever waits outside the screen, so phones can't be dragged towards it.
+        <motion.div key="helper" className="pointer-events-none fixed bottom-[92px] right-0 z-30 overflow-clip pl-4 pt-4 md:bottom-6">
         <motion.div
-          className="fixed bottom-[92px] right-0 z-30 flex items-end md:bottom-6"
+          className="pointer-events-auto flex items-end"
           initial={{ x: 160 }}
           animate={{ x: 0 }}
           exit={{ x: 180 }}
@@ -55,13 +58,10 @@ export function Mascot() {
               <X className="size-3" />
             </button>
           </motion.div>
-          <motion.div
-            animate={{ rotate: [0, -6, 0, -4, 0] }}
-            transition={{ duration: 2.4, repeat: Infinity, repeatDelay: 2.2, ease: "easeInOut" }}
-            style={{ originX: 1, originY: 1 }}
-          >
+          <div className="mascot-sway origin-bottom-right">
             <Image src="/images/mascot.svg" alt="" width={66} height={124} className="h-[112px] w-auto md:h-[124px]" />
-          </motion.div>
+          </div>
+        </motion.div>
         </motion.div>
       )}
     </AnimatePresence>

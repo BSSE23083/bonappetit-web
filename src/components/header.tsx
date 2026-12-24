@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { Clock, Menu, Search, X, Home, Cake, Sparkles, Package, Palette, Store } from "lucide-react";
 import clsx from "clsx";
 import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
-import { useDocked } from "@/lib/intro";
+import { useBarColour, useDocked } from "@/lib/intro";
 import { useStore } from "@/lib/store";
 import { instagramProfileHref } from "@/lib/order-message";
 
@@ -96,12 +96,19 @@ function DockingLogo({ home, docked }: { home: boolean; docked: boolean }) {
       else place();
     });
     if (slot.current) seen.observe(slot.current);
-    window.addEventListener("resize", place);
+    // Phones resize the window whenever the address bar slides away: only a new width matters.
+    let width = window.innerWidth;
+    const onResize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      place();
+    };
+    window.addEventListener("resize", onResize);
     return () => {
       running.forEach((a) => a.stop());
       if (placed.current) opacity.set(1);
       seen.disconnect();
-      window.removeEventListener("resize", place);
+      window.removeEventListener("resize", onResize);
     };
   }, [docked, opacity, reduce, rotate, scale, x, y]);
 
@@ -121,14 +128,22 @@ export function Header() {
   const { settings } = useStore();
   const { scrollY } = useScroll();
   const { home, docked, end } = useDocked();
+  useBarColour();
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
 
+  // Where the last clear change of direction happened: a shaky finger must not flip the bar in and out.
+  const turn = useRef(0);
   useMotionValueEvent(scrollY, "change", (y) => {
-    const prev = scrollY.getPrevious() ?? 0;
     setScrolled(y > 40);
-    setHidden(y > (home ? end.current + 420 : 240) && y > prev && !open);
+    if (y < (home ? end.current + 420 : 240) || open) {
+      turn.current = y;
+      setHidden(false);
+    } else if (Math.abs(y - turn.current) > 12) {
+      setHidden(y > turn.current);
+      turn.current = y;
+    }
   });
 
   // Nav items drop in one after another as the bar arrives.
@@ -137,30 +152,34 @@ export function Header() {
     animate: { opacity: docked ? 1 : 0, y: docked ? 0 : -14 },
     transition: { duration: docked ? 0.5 : 0.2, delay: docked ? 0.25 + i * 0.06 : 0 },
   });
-  const strip = home ? docked && !hidden && !settings.takingOrders : !scrolled;
+  const strip = (
+    <p className="flex h-9 items-center justify-center gap-2 px-4 text-center text-[12px] font-medium text-forest-900">
+      <Clock className="size-3.5 shrink-0" />
+      <span className="truncate">
+        {settings.takingOrders ? "Pickup only · order today, collect from tomorrow" : "We’re taking a short break · new orders reopen soon"}
+        <span className="hidden sm:inline"> · Custom cakes need {settings.customNoticeDays} days’ notice</span>
+      </span>
+    </p>
+  );
 
   return (
     <>
+      {/* Scrolls away with the page. Folding it up instead would move everything below it. */}
+      {!home && <div className="bg-rose-300">{strip}</div>}
       <motion.header
         className={clsx("z-40", home ? "pointer-events-none fixed inset-x-0 top-0" : "sticky top-0")}
         animate={{ y: hidden ? "-100%" : "0%" }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       >
         <AnimatePresence initial={false}>
-          {strip && (
+          {home && docked && !hidden && !settings.takingOrders && (
             <motion.div
               initial={{ height: 0 }}
               animate={{ height: "auto" }}
               exit={{ height: 0 }}
               className="overflow-hidden bg-rose-300"
             >
-              <p className="flex h-9 items-center justify-center gap-2 px-4 text-center text-[12px] font-medium text-forest-900">
-                <Clock className="size-3.5 shrink-0" />
-                <span className="truncate">
-                  {settings.takingOrders ? "Pickup only · order today, collect from tomorrow" : "We’re taking a short break · new orders reopen soon"}
-                  <span className="hidden sm:inline"> · Custom cakes need {settings.customNoticeDays} days’ notice</span>
-                </span>
-              </p>
+              {strip}
             </motion.div>
           )}
         </AnimatePresence>
@@ -244,7 +263,7 @@ function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () =>
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 md:hidden" data-lenis-prevent>
+        <div className="fixed inset-0 z-50 md:hidden">
           <motion.button
             aria-label="Close menu"
             className="absolute inset-0 bg-ink/50"
@@ -355,7 +374,7 @@ export function TabBar() {
       initial={false}
       animate={{ y: docked ? "0%" : "110%" }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 backdrop-blur md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-forest-800 bg-forest-900 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden"
     >
       <ul className="flex">
         {tabs.map((t) => {
@@ -366,11 +385,11 @@ export function TabBar() {
               <Link href={t.href} {...("external" in t ? { target: "_blank", rel: "noreferrer" } : {})} className="flex flex-col items-center gap-1 py-1">
                 <span className="relative grid h-[30px] w-14 place-items-center">
                   {active && (
-                    <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-forest-100" transition={{ type: "spring", stiffness: 420, damping: 32 }} />
+                    <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-rose-300" transition={{ type: "spring", stiffness: 420, damping: 32 }} />
                   )}
-                  <Icon className={clsx("relative size-[22px]", active ? "text-forest-800" : "text-ink-2")} />
+                  <Icon className={clsx("relative size-[22px]", active ? "text-forest-900" : "text-forest-100")} />
                 </span>
-                <span className={clsx("text-[12px] font-medium", active ? "text-forest-800" : "text-ink-2")}>{t.label}</span>
+                <span className={clsx("text-[12px] font-medium", active ? "text-cream-50" : "text-forest-100")}>{t.label}</span>
               </Link>
             </li>
           );

@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type RefObject } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 
 /**
  * Shared state of the home page's cake opening. While it plays, the nav bar,
@@ -39,4 +39,19 @@ export function useDocked() {
   const home = usePathname() === "/";
   const { passed, end } = useIntro();
   return { home, docked: !home || passed, end };
+}
+
+/** Safari's own bars: near-black like the scene during the cake opening, forest green everywhere else. */
+export function useBarColour() {
+  const { home, docked } = useDocked();
+  useEffect(() => {
+    const colour = home && !docked ? "#080f0c" : "#173b35";
+    document.documentElement.style.backgroundColor = colour;
+    document.body.style.backgroundColor = colour;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", colour);
+    return () => {
+      document.documentElement.style.backgroundColor = "";
+      document.body.style.backgroundColor = "";
+    };
+  }, [home, docked]);
 }

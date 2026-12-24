@@ -1,16 +1,21 @@
 "use client";
 
 import { motion, useInView, type Variants } from "motion/react";
+import clsx from "clsx";
 import { useRef } from "react";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
+
+/* Movement is written as whole `transform` strings (not x / y / rotate), so the browser
+   runs it off the main thread and it can't disturb scrolling. The distances are short:
+   content that travels far while the page moves looks like jitter. */
 
 /** Fades and lifts content into view once. */
 export function Reveal({
   children,
   className,
   delay = 0,
-  y = 32,
+  y = 14,
   amount = 0.25,
 }: {
   children: React.ReactNode;
@@ -21,11 +26,11 @@ export function Reveal({
 }) {
   return (
     <motion.div
-      className={className}
-      initial={{ opacity: 0, y }}
-      whileInView={{ opacity: 1, y: 0 }}
+      className={clsx("reveal", className)}
+      initial={{ opacity: 0, transform: `translateY(${y}px)` }}
+      whileInView={{ opacity: 1, transform: "translateY(0px)" }}
       viewport={{ once: true, amount }}
-      transition={{ duration: 0.8, ease: EASE, delay }}
+      transition={{ duration: 0.6, ease: EASE, delay }}
     >
       {children}
     </motion.div>
@@ -37,8 +42,12 @@ const container: Variants = {
   show: (gap: number = 0.08) => ({ transition: { staggerChildren: gap } }),
 };
 const item: Variants = {
-  hidden: { opacity: 0, y: 36, rotate: 0 },
-  show: (rot: number = 0) => ({ opacity: 1, y: 0, rotate: rot, transition: { duration: 0.75, ease: EASE } }),
+  hidden: { opacity: 0, transform: "translateY(16px) rotate(0deg)" },
+  show: (rot: number = 0) => ({
+    opacity: 1,
+    transform: `translateY(0px) rotate(${rot}deg)`,
+    transition: { duration: 0.6, ease: EASE },
+  }),
 };
 
 /** Staggers its <StaggerItem> children as they scroll into view. */
@@ -46,7 +55,7 @@ export function Stagger({
   children,
   className,
   gap = 0.08,
-  amount = 0.2,
+  amount = 0.05,
 }: {
   children: React.ReactNode;
   className?: string;
@@ -77,7 +86,7 @@ export function StaggerItem({
   rotate?: number;
 }) {
   return (
-    <motion.div className={className} variants={item} custom={rotate}>
+    <motion.div className={clsx("reveal", className)} variants={item} custom={rotate}>
       {children}
     </motion.div>
   );
@@ -107,9 +116,9 @@ export function SplitHeading({
       {words.map((w, i) => (
         <span key={i} aria-hidden className="inline-block -mb-[0.16em] overflow-hidden pb-[0.24em] align-bottom">
           <motion.span
-            className="inline-block"
-            initial={{ y: "110%", rotate: 4 }}
-            animate={show ? { y: "0%", rotate: 0 } : undefined}
+            className="reveal inline-block"
+            initial={{ transform: "translateY(110%) rotate(4deg)" }}
+            animate={show ? { transform: "translateY(0%) rotate(0deg)" } : undefined}
             transition={{ duration: 0.9, ease: EASE, delay: delay + i * 0.06 }}
           >
             {w}

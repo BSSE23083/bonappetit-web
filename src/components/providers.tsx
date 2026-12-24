@@ -1,19 +1,12 @@
 "use client";
 
-import { ReactLenis } from "lenis/react";
-import { MotionConfig, useReducedMotion } from "motion/react";
+import { MotionConfig } from "motion/react";
 
+/** Scrolling is left to the browser on purpose: it stays smooth even when the page is busy. */
 export function Providers({ children }: { children: React.ReactNode }) {
-  const reduce = useReducedMotion();
-  const content = (
+  return (
     <MotionConfig reducedMotion="user" transition={{ ease: [0.22, 1, 0.36, 1] }}>
       {children}
     </MotionConfig>
-  );
-  if (reduce) return content;
-  return (
-    <ReactLenis root options={{ lerp: 0.09, wheelMultiplier: 1, smoothWheel: true }}>
-      {content}
-    </ReactLenis>
   );
 }

@@ -392,7 +392,7 @@ export function ProductView({ product, related }: { product: Product; related: P
       </section>
 
       {/* Mobile sticky order bar */}
-      <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white/95 px-5 py-3 shadow-[0_-8px_24px_rgb(42_28_23/0.08)] backdrop-blur md:hidden">
+      <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white px-5 py-3 shadow-[0_-8px_24px_rgb(42_28_23/0.08)] md:hidden">
         <div className="flex items-center gap-4">
           <div className="shrink-0">
             <p className="text-[12px] text-ink-2">Total</p>

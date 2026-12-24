@@ -45,6 +45,7 @@ src/components/        UI (shop, custom, order buttons, admin, motion)
 drizzle/               SQL migrations
 scripts/db-setup.ts    migrate + seed
 scripts/intro-frames.mjs  rebuilds the home-page cake opening (public/intro) from a turntable video
+scripts/intro-soft.mjs    then this: makes the blurred stills the cake fades into
 scripts/intro-motion.py   then run this: measures the turn so slow scrolling stays smooth
 src/proxy.ts           sends signed-out visitors from /admin to the login page
 ```

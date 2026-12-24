@@ -15,7 +15,7 @@ export async function Footer({ waveFrom = C.cream50 }: { waveFrom?: string }) {
     { h: "Help", links: [["How to order", "/contact"], ["Pickup info", "/contact"], ["Contact us", "/contact"]] },
   ];
   return (
-    <footer className="pb-24 md:pb-0">
+    <footer className="bg-forest-900 pb-24 md:pb-0">
       <Wave top={waveFrom} bottom={C.forest900} />
       <div className="bg-forest-900 text-cream-50">
         <div className="mx-auto grid max-w-[1200px] gap-10 px-5 pb-10 pt-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6 md:pt-16">

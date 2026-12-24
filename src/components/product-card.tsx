@@ -91,7 +91,7 @@ export function ProductCard({ product, size = "md" }: { product: Product; size?:
         aria-label={fav ? "Remove from saved" : "Save"}
         onClick={() => setFav((f) => !f)}
         whileTap={{ scale: 0.8 }}
-        className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-white/95 shadow-sm backdrop-blur"
+        className="absolute right-3 top-3 grid size-10 place-items-center rounded-full bg-white shadow-sm"
       >
         <motion.span key={String(fav)} initial={{ scale: 0.4 }} animate={{ scale: 1 }} transition={{ type: "spring", stiffness: 500, damping: 12 }}>
           <Heart className={clsx("size-[18px]", fav ? "fill-berry-600 text-berry-600" : "text-ink")} />

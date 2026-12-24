@@ -13,6 +13,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
     <StoreProvider value={{ settings, flavours }}>
       <Providers>
         <IntroProvider>
+        <div className="min-h-dvh overflow-x-clip bg-cream-50">
         <Suspense fallback={null}>
           <ScrollProgress />
         </Suspense>
@@ -26,6 +27,7 @@ export default async function ShopLayout({ children }: { children: React.ReactNo
         <Suspense fallback={null}>
           <TabBar />
         </Suspense>
+        </div>
         </IntroProvider>
       </Providers>
     </StoreProvider>

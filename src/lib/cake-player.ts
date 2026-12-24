@@ -131,7 +131,11 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
     const blobs: (Blob | undefined)[] = new Array(ids.length);
     const ready = new Map<number, unknown>();
     const decoding = new Set<number>();
+    /** Decoded, waiting to go to the graphics card. */
+    const waiting = new Map<number, ImageBitmap>();
     clear = () => {
+      for (const img of waiting.values()) img.close();
+      waiting.clear();
       for (const t of ready.values()) surface.free(t);
       ready.clear();
     };
@@ -163,11 +167,11 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
       for (const i of want) {
         if (decoding.size >= 4) return;
         const blob = blobs[i];
-        if (!blob || ready.has(i) || decoding.has(i)) continue;
+        if (!blob || ready.has(i) || waiting.has(i) || decoding.has(i)) continue;
         decoding.add(i);
         createImageBitmap(blob)
           .then((img) => {
-            if (alive) ready.set(i, surface.upload(img));
+            if (alive) waiting.set(i, img);
             else img.close();
           })
           .catch(() => {
@@ -178,6 +182,15 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
             wake();
           });
       }
+    };
+
+    /** One picture per screen refresh, nearest first: several at once would hold up the scroll. */
+    const uploadNext = (k: number) => {
+      let best = -1;
+      for (const i of waiting.keys()) if (best < 0 || Math.abs(i - k) < Math.abs(best - k)) best = i;
+      if (best < 0) return;
+      ready.set(best, surface.upload(waiting.get(best)!));
+      waiting.delete(best);
     };
 
     const frame = (now: number) => {
@@ -191,6 +204,7 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
       before = moving ? now : 0;
 
       const k = indexAt(angle);
+      uploadNext(k);
       prepare(k);
       let a = k;
       let b = k + 1;
@@ -206,7 +220,7 @@ export function playCake(canvas: HTMLCanvasElement, scene: string, size: { w: nu
         if (key !== shown) surface.draw(ready.get(a), ready.get(b), t, turn);
         shown = key;
       }
-      if (moving) wake();
+      if (moving || waiting.size) wake();
     };
     wake = () => {
       if (alive && !raf) raf = requestAnimationFrame(frame);

@@ -1,7 +1,6 @@
 "use client";
 
-import { motion, useMotionValue, useReducedMotion, useScroll, useTransform } from "motion/react";
-import { useLenis } from "lenis/react";
+import { animate, motion, useMotionValue, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { useEffect, useRef } from "react";
 import { playCake, type CakePlayer } from "@/lib/cake-player";
 import { useIntro } from "@/lib/intro";
@@ -19,8 +18,10 @@ const TALL = "(max-aspect-ratio: 4/5)";
    turns, and its heading is readable from about 0.78: the screen is never empty. */
 const TURN_END = 0.84;
 const DOCK_AT = 0.64;
-/** With the heading on screen, the cake goes out of focus… */
-const BLUR = [0.78, 0.89];
+/** With the heading on screen, the cake goes out of focus: a fade to a softly, then a heavily
+    blurred still (scripts/intro-soft.mjs). Blurring live is too much work for phones. */
+const SOFT = [0.78, 0.84];
+const BLUR = [0.825, 0.89];
 /** …and dims, so the text and cards that pass over it are easy to read. */
 const DIM = [0.79, 0.9];
 const DIMMED = 0.28;
@@ -41,38 +42,48 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
   const progress = useMotionValue(0);
   const blend = useMotionValue(0);
   const { scrollY } = useScroll();
-  const lenis = useLenis();
 
-  const filter = useTransform(progress, (p) => {
-    const t = Math.min(1, Math.max(0, (p - BLUR[0]) / (BLUR[1] - BLUR[0])));
-    return t > 0 ? `blur(${(t * t * 32).toFixed(2)}px)` : "none";
-  });
+  // Never quite 0: the browser then draws these stills early instead of in the middle of a scroll.
+  const soft = useTransform(progress, SOFT, [0.002, 1]);
+  const blur = useTransform(progress, BLUR, [0.002, 1]);
+  // Whatever is fully covered is not drawn.
+  const sharpVisibility = useTransform(progress, (p) => (p >= SOFT[1] ? "hidden" : "visible"));
+  const softVisibility = useTransform(progress, (p) => (p >= BLUR[1] ? "hidden" : "visible"));
   const cakeOpacity = useTransform(progress, DIM, [1, DIMMED]);
-  const scale = useTransform(progress, [0, BLUR[0], DIM[1]], [1, 1.04, 1.1]);
+  const scale = useTransform(progress, [0, SOFT[0], DIM[1]], [1, 1.04, 1.1]);
   const hint = useTransform(progress, [0, 0.05], [1, 0]);
   const hintVisibility = useTransform(progress, (p) => (p >= 0.05 ? "hidden" : "visible"));
 
   // Scroll → progress and nav bar
   useEffect(() => {
+    // Sizes are read only when they change: reading them on every scroll step is slow.
+    let len = 0;
+    let vh = 0;
+    let sectionH = 0;
     const sync = () => {
-      const len = runway.current?.offsetHeight ?? 0;
-      // With reduced motion there is no runway: the opening is just one still screen.
-      setEnd(len || (stage.current?.offsetHeight ?? 0));
       const p = len ? Math.min(1, Math.max(0, scrollY.get() / len)) : 1;
       progress.set(p);
-      const vh = stage.current?.offsetHeight ?? 0;
       const from = len - vh * 0.2;
-      const to = Math.max(from + vh * 0.2, len + (section.current?.offsetHeight ?? 0) - vh);
+      const to = Math.max(from + vh * 0.2, len + sectionH - vh);
       const t = Math.min(1, Math.max(0, (scrollY.get() - from) / (to - from)));
       blend.set(t * t * (3 - 2 * t));
       setPassed(p >= DOCK_AT);
     };
-    sync();
+    const measure = () => {
+      len = runway.current?.offsetHeight ?? 0;
+      vh = stage.current?.offsetHeight ?? 0;
+      sectionH = section.current?.offsetHeight ?? 0;
+      // With reduced motion there is no runway: the opening is just one still screen.
+      setEnd(len || vh);
+      sync();
+    };
+    measure();
     const off = scrollY.on("change", sync);
-    window.addEventListener("resize", sync);
+    const sizes = new ResizeObserver(measure);
+    for (const el of [runway.current, stage.current, section.current]) if (el) sizes.observe(el);
     return () => {
       off();
-      window.removeEventListener("resize", sync);
+      sizes.disconnect();
       setPassed(false);
     };
   }, [blend, progress, reduce, scrollY, setEnd, setPassed]);
@@ -102,8 +113,19 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
   }, [progress, reduce]);
 
   const skip = () => {
-    if (lenis) lenis.scrollTo(end.current, { duration: 4, easing: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2) });
-    else window.scrollTo({ top: end.current, behavior: "smooth" });
+    const run = animate(window.scrollY, end.current, {
+      duration: 4,
+      ease: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2),
+      onUpdate: (y) => window.scrollTo(0, y),
+    });
+    // The visitor's own scrolling always wins.
+    const own = new AbortController();
+    const stop = () => {
+      run.stop();
+      own.abort();
+    };
+    for (const e of ["wheel", "touchstart", "keydown", "pointerdown"]) window.addEventListener(e, stop, { passive: true, signal: own.signal });
+    run.then(() => own.abort());
   };
 
   return (
@@ -119,9 +141,9 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
         </div>
         <motion.div
           className="absolute inset-0 will-change-transform"
-          style={reduce ? undefined : { scale, filter, opacity: cakeOpacity }}
+          style={reduce ? undefined : { scale, opacity: cakeOpacity }}
         >
-          <div className="intro-scene">
+          <motion.div className="intro-scene" style={reduce ? undefined : { visibility: sharpVisibility }}>
             <picture>
               <source media={TALL} srcSet="/intro/tall/bg.webp" />
               <img
@@ -132,7 +154,9 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
               />
             </picture>
             <canvas ref={canvas} aria-hidden className="intro-cake" />
-          </div>
+          </motion.div>
+          <Still file="soft" opacity={soft} visibility={softVisibility} />
+          <Still file="blur" opacity={blur} />
         </motion.div>
         <motion.div aria-hidden className="absolute inset-0 bg-forest-800 motion-reduce:hidden" style={{ opacity: blend }} />
 
@@ -153,5 +177,16 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
       <div ref={runway} aria-hidden className="pointer-events-none h-[330vh] motion-reduce:h-0" />
       <div ref={section} className="relative motion-reduce:bg-forest-800">{children}</div>
     </div>
+  );
+}
+
+function Still({ file, opacity, visibility }: { file: "soft" | "blur"; opacity: MotionValue<number>; visibility?: MotionValue<"hidden" | "visible"> }) {
+  return (
+    <motion.div aria-hidden className="intro-scene will-change-[opacity] motion-reduce:hidden" style={{ opacity, visibility }}>
+      <picture>
+        <source media={TALL} srcSet={`/intro/tall/${file}.webp`} />
+        <img src={`/intro/wide/${file}.webp`} alt="" className="absolute inset-0 size-full" />
+      </picture>
+    </motion.div>
   );
 }
