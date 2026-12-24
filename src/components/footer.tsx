@@ -1,7 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { MessageCircle } from "lucide-react";
-import { InstagramIcon } from "./icons";
+import { InstagramIcon, WhatsAppIcon } from "./icons";
 import { Wave, C } from "./wave";
 import { whatsappHref } from "@/lib/data";
 import { getSettings } from "@/lib/queries";
@@ -15,7 +14,7 @@ export async function Footer({ waveFrom = C.cream50 }: { waveFrom?: string }) {
     { h: "Help", links: [["How to order", "/contact"], ["Pickup info", "/contact"], ["Contact us", "/contact"]] },
   ];
   return (
-    <footer className="bg-forest-900 pb-24 md:pb-0">
+    <footer className="bg-forest-900 pb-28 md:pb-0">
       <Wave top={waveFrom} bottom={C.forest900} />
       <div className="bg-forest-900 text-cream-50">
         <div className="mx-auto grid max-w-[1200px] gap-10 px-5 pb-10 pt-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6 md:pt-16">
@@ -23,8 +22,8 @@ export async function Footer({ waveFrom = C.cream50 }: { waveFrom?: string }) {
             <Image src="/images/logo.png" alt="Bon Appétit" width={120} height={126} />
             <p className="max-w-[320px] text-[15px] text-forest-100">Home-baked cakes and brownies, made to order in small batches.</p>
             <div className="flex gap-2.5">
-              <a href={wa} className="inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-cream-100 px-4 text-[14px] font-semibold transition-colors hover:bg-cream-50 hover:text-forest-900">
-                <MessageCircle className="size-[18px]" /> WhatsApp
+              <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-cream-100 px-4 text-[14px] font-semibold transition-colors hover:bg-cream-50 hover:text-forest-900">
+                <WhatsAppIcon className="size-[18px]" /> WhatsApp
               </a>
               {ig && (
                 <a href={ig} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-cream-100 px-4 text-[14px] font-semibold transition-colors hover:bg-cream-50 hover:text-forest-900">

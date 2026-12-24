@@ -1,8 +1,12 @@
+import Image from "next/image";
 import { Button } from "@/components/ui/button";
 
 export default function NotFound() {
   return (
     <div className="min-h-dvh bg-cream-50">
+    <div className="flex justify-center bg-forest-900 py-3">
+      <Image src="/images/logo.png" alt="Bon Appétit" width={160} height={169} className="h-11 w-auto" />
+    </div>
     <section className="mx-auto flex min-h-[70vh] max-w-[520px] flex-col items-center justify-center px-6 pb-24 text-center">
       <p className="sticker text-berry-600">404</p>
       <h1 className="display-lg mt-3 text-[44px] text-forest-900">This page crumbled</h1>

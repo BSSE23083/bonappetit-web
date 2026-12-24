@@ -7,7 +7,7 @@ import { Calendar, Check, Info } from "lucide-react";
 import clsx from "clsx";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
 import { Sticker } from "@/components/ui/button";
-import { Chip } from "@/components/ui/controls";
+import { Chip, Chosen } from "@/components/ui/controls";
 import { HowToOrder, OrderButtons, OrderHint } from "@/components/order-buttons";
 import { CUSTOM_GALLERY, baseCakePrice, rs } from "@/lib/data";
 import { useStore } from "@/lib/store";
@@ -103,7 +103,7 @@ export function CustomRequest() {
       <section className="bg-rose-300">
         <div className="mx-auto grid max-w-[1200px] items-center gap-8 px-5 pb-12 pt-10 md:grid-cols-[1fr_auto] md:px-6 md:pb-14 md:pt-14">
           <div>
-            <Reveal y={12}>
+            <Reveal>
               <Sticker>Made just for you</Sticker>
             </Reveal>
             <SplitHeading as="h1" immediate text="Request a custom cake" className="display-lg mt-4 text-[42px] text-forest-900 md:text-[60px]" />
@@ -135,13 +135,11 @@ export function CustomRequest() {
               {CUSTOM_GALLERY.map((src) => {
                 const on = picked.includes(src);
                 return (
-                  <motion.button
+                  <button
                     key={src}
-                    whileHover={{ y: -3 }}
-                    whileTap={{ scale: 0.94 }}
                     onClick={() => togglePick(src)}
                     aria-pressed={on}
-                    className={clsx("relative size-[88px] shrink-0 overflow-hidden rounded-xl transition-all md:size-[100px]", on && "ring-[3px] ring-forest-800 ring-offset-2")}
+                    className={clsx("press relative size-[88px] shrink-0 overflow-hidden rounded-xl md:size-[100px]", on && "ring-[3px] ring-forest-800 ring-offset-2")}
                     aria-label="Use as inspiration"
                   >
                     <Image src={src} alt="" fill sizes="100px" className="object-cover" />
@@ -150,7 +148,7 @@ export function CustomRequest() {
                         <Check className="size-6 text-cream-50" strokeWidth={3} />
                       </span>
                     )}
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
@@ -162,7 +160,7 @@ export function CustomRequest() {
             <p className="mt-6 text-[14px] font-semibold">Occasion</p>
             <div className="mt-2 flex flex-wrap gap-2">
               {OCCASIONS.map((o) => (
-                <Chip key={o} group="occasion" selected={occasion === o} onClick={() => setOccasion(o)}>
+                <Chip key={o} selected={occasion === o} onClick={() => setOccasion(o)}>
                   {o}
                 </Chip>
               ))}
@@ -190,22 +188,22 @@ export function CustomRequest() {
               {SIZES.map((s) => {
                 const on = s.id === size;
                 return (
-                  <motion.button
+                  <button
                     key={s.id}
-                    whileTap={{ scale: 0.95 }}
                     onClick={() => pickSize(s.id)}
-                    className={clsx("relative flex h-[68px] flex-col items-center justify-center rounded-[16px] border", on ? "border-transparent" : "border-line bg-white hover:border-line-strong")}
+                    aria-pressed={on}
+                    className={"press relative flex h-[68px] flex-col items-center justify-center rounded-[16px] border border-line bg-white"}
                   >
-                    {on && <motion.span layoutId="c-size" className="absolute inset-0 rounded-[16px] border-2 border-forest-800 bg-forest-50" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
+                    <Chosen on={on} />
                     <span className="relative text-[16px] font-semibold">{s.label}</span>
                     <span className="relative text-[13px] text-ink-2">{s.serves}</span>
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {TIERS.map((t) => (
-                <Chip key={t} group="tiers" selected={tiers === t} onClick={() => setTiers(t)}>
+                <Chip key={t} selected={tiers === t} onClick={() => setTiers(t)}>
                   {t}
                 </Chip>
               ))}
@@ -214,19 +212,19 @@ export function CustomRequest() {
               {FLAVOURS.map((f) => {
                 const on = f.id === flavour;
                 return (
-                  <motion.button
+                  <button
                     key={f.id}
-                    whileTap={{ scale: 0.97 }}
                     onClick={() => setFlavour(f.id)}
-                    className={clsx("relative flex items-center gap-3 rounded-[16px] border px-4 py-3 text-left", on ? "border-transparent" : "border-line bg-white hover:border-line-strong")}
+                    aria-pressed={on}
+                    className={"press relative flex items-center gap-3 rounded-[16px] border border-line bg-white px-4 py-3 text-left"}
                   >
-                    {on && <motion.span layoutId="c-flav" className="absolute inset-0 rounded-[16px] border-2 border-forest-800 bg-forest-50" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
+                    <Chosen on={on} />
                     <span className="relative size-7 shrink-0 rounded-full ring-1 ring-black/5" style={{ background: f.swatch }} />
                     <span className="relative flex-1">
                       <span className="block text-[15px] font-semibold">{f.name}</span>
                       <span className="block text-[13px] text-ink-2">{f.note}</span>
                     </span>
-                  </motion.button>
+                  </button>
                 );
               })}
             </div>
@@ -280,7 +278,7 @@ export function CustomRequest() {
                   {BUDGETS.map((b) => {
                     const ok = budgetOk(b);
                     return (
-                      <Chip key={b.label} group="budget" disabled={!ok} selected={budget === b.label} onClick={() => ok && setBudget(budget === b.label ? null : b.label)}>
+                      <Chip key={b.label} disabled={!ok} selected={budget === b.label} onClick={() => ok && setBudget(budget === b.label ? null : b.label)}>
                           {b.label}
                         </Chip>
                     );
@@ -311,9 +309,9 @@ export function CustomRequest() {
                   <div key={k} className="flex justify-between gap-4">
                     <dt className="text-forest-100">{k}</dt>
                     <dd className="text-right font-semibold">
-                      <motion.span key={v} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="inline-block">
+                      <span key={v} className="swap">
                         {v}
-                      </motion.span>
+                      </span>
                     </dd>
                   </div>
                 ))}
@@ -325,7 +323,7 @@ export function CustomRequest() {
               </p>
               <div className="mt-5 hidden md:block">
                 <OrderHint className="mb-3 text-[14px] text-cream-50" />
-                <OrderButtons text={text} check={check} label="Send on WhatsApp" />
+                <OrderButtons text={text} check={check} label="Send on WhatsApp" stacked />
               </div>
             </div>
           </Reveal>
@@ -342,7 +340,7 @@ export function CustomRequest() {
 
 function Step({ n, title, sub, children, invalid }: { n: number; title: string; sub?: string; children: React.ReactNode; invalid?: boolean }) {
   return (
-    <Reveal y={28}>
+    <Reveal>
       <motion.div
         data-invalid={invalid ? "true" : "false"}
         animate={invalid ? { x: [0, -6, 6, -4, 4, 0] } : { x: 0 }}

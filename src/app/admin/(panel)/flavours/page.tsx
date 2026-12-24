@@ -21,7 +21,7 @@ async function Flavours() {
   return (
     <div className="mx-auto max-w-[980px]">
       <PageHead title="Flavours" sub="Flavours are shared by every design. Pick which ones each product offers on its edit page." />
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="grid items-start gap-6 md:grid-cols-2">
         <FlavourEditor title="Cake flavours" kind="cake" flavours={flavours.filter((f) => f.kind === "cake")} />
         <FlavourEditor title="Brownie flavours" kind="brownie" flavours={flavours.filter((f) => f.kind === "brownie")} />
       </div>

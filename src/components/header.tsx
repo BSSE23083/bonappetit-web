@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useSelectedLayoutSegments } from "next/navigation";
 import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { Clock, Menu, Search, X, Home, Cake, Sparkles, Package, Palette, Store } from "lucide-react";
 import clsx from "clsx";
 import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
-import { useBarColour, useDocked } from "@/lib/intro";
+import { useBarColour, useDocked, useInFlavours, useIntro } from "@/lib/intro";
 import { useStore } from "@/lib/store";
 import { instagramProfileHref } from "@/lib/order-message";
 
@@ -130,7 +130,14 @@ export function Header() {
   const { settings } = useStore();
   const { scrollY } = useScroll();
   const { home, docked, end } = useDocked();
+  const inFlavours = useInFlavours();
   useBarColour();
+  // The bars are up on every other page. A link from there to a place further down the home page
+  // must find them up as well, or they would drop away and come straight back.
+  const { setPassed } = useIntro();
+  useEffect(() => {
+    if (!home) setPassed(true);
+  }, [home, setPassed]);
   const [hidden, setHidden] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
@@ -160,7 +167,13 @@ export function Header() {
     <p className="flex h-9 items-center justify-center gap-2 px-4 text-center text-[12px] font-medium text-forest-900">
       <Clock className="size-3.5 shrink-0" />
       <span className="truncate">
-        {settings.takingOrders ? "Pickup only · order today, collect from tomorrow" : "We’re taking a short break · new orders reopen soon"}
+        {settings.takingOrders ? (
+          <>
+            Pickup only<span className="hidden min-[380px]:inline"> · order today</span> · collect from tomorrow
+          </>
+        ) : (
+          "Taking a short break · orders reopen soon"
+        )}
         <span className="hidden sm:inline"> · Custom cakes need {settings.customNoticeDays} days’ notice</span>
       </span>
     </p>
@@ -212,17 +225,17 @@ export function Header() {
             {(
               <nav className="absolute left-1/2 hidden -translate-x-1/2 items-center gap-7 md:flex lg:gap-9" aria-label="Main" inert={!docked}>
                 {NAV.map((n, i) => {
-                  const active = !n.href.includes("#") && pathname.startsWith(n.href);
+                  const active = n.href.includes("#") ? inFlavours : pathname.startsWith(n.href);
                   return (
                     <div key={n.href} {...item(i + 1)}>
                     <Link href={n.href} className="relative block py-2 text-[15px] font-semibold text-cream-50">
                       <span className="transition-opacity hover:opacity-80">{n.label}</span>
-                      {active && (
-                        <motion.span
-                          layoutId="nav-underline"
-                          className="absolute -bottom-0.5 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-rose-300"
-                        />
-                      )}
+                      <span
+                        className={clsx(
+                          "absolute -bottom-0.5 left-1/2 h-[3px] w-6 -translate-x-1/2 rounded-full bg-rose-300 transition-[scale] duration-300 ease-out-soft",
+                          active ? "scale-x-100" : "scale-x-0",
+                        )}
+                      />
                     </Link>
                     </div>
                   );
@@ -231,8 +244,9 @@ export function Header() {
             )}
             <div {...item(5)} inert={!docked} className="flex items-center gap-2">
               <Link
-                href="/cakes"
-                aria-label="Search"
+                href="/cakes#search"
+                onClick={() => document.getElementById("shop-search")?.focus()}
+                aria-label="Search cakes"
                 className="hidden size-11 place-items-center rounded-full border border-forest-600 text-cream-50 transition-colors hover:bg-forest-800 lg:grid"
               >
                 <Search className="size-[19px]" />
@@ -278,10 +292,11 @@ function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () =>
           />
           <motion.aside
             className="absolute inset-y-0 left-0 flex w-[82%] max-w-[330px] flex-col bg-cream-50"
-            initial={{ x: "-100%" }}
-            animate={{ x: 0 }}
-            exit={{ x: "-100%" }}
-            transition={{ type: "spring", stiffness: 320, damping: 34 }}
+            // Whole transforms and no spring: the browser can run these off the main thread
+            initial={{ transform: "translateX(-100%)" }}
+            animate={{ transform: "translateX(0%)" }}
+            exit={{ transform: "translateX(-100%)" }}
+            transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
           >
             <div className="bg-forest-900 px-5 pb-5 pt-5">
               <div className="flex items-start justify-between">
@@ -301,17 +316,12 @@ function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () =>
             </div>
             <Scallop />
             <nav className="flex flex-col gap-0.5 px-3 pt-2">
-              {links.map((l, i) => {
+              {links.map((l) => {
                 const active = l.href === "/" ? pathname === "/" : !l.href.includes("#") && pathname.startsWith(l.href);
                 const Icon = l.icon;
                 return (
-                  <motion.div
-                    key={l.label}
-                    initial={{ opacity: 0, x: -24 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.12 + i * 0.05, duration: 0.5 }}
-                  >
                     <Link
+                      key={l.label}
                       href={l.href}
                       onClick={onClose}
                       className={clsx(
@@ -322,7 +332,6 @@ function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () =>
                       <Icon className="size-[22px]" />
                       {l.label}
                     </Link>
-                  </motion.div>
                 );
               })}
             </nav>
@@ -359,41 +368,82 @@ function Scallop() {
   );
 }
 
+const FLAVOURS_TAB = 3;
+
 /** Mobile bottom tab bar. */
 export function TabBar() {
   const pathname = usePathname();
   const { wa } = useStore();
   const { docked, home } = useDocked();
+  const inFlavours = useInFlavours();
+  // On a cake's own page the order bar takes this place: two bars would cover a fifth of a phone screen.
+  const ordering = useSelectedLayoutSegments().length > 1;
   const tabs = [
-    { href: "/", label: "Home", icon: Home, match: () => home },
-    { href: "/cakes", label: "Shop", icon: Cake, match: (p: string) => p.startsWith("/cakes") || p.startsWith("/brownies") },
-    { href: "/custom", label: "Custom", icon: Sparkles, match: (p: string) => p.startsWith("/custom") },
-    { href: "/#flavours", label: "Flavours", icon: Palette, match: () => false },
-    { href: wa(), label: "Chat", icon: WhatsAppIcon, match: () => false, external: true },
+    { href: "/", label: "Home", icon: Home },
+    { href: "/cakes", label: "Shop", icon: Cake },
+    { href: "/custom", label: "Custom", icon: Sparkles },
+    { href: "/#flavours", label: "Flavours", icon: Palette },
+    { href: wa(), label: "Chat", icon: WhatsAppIcon, external: true },
   ];
+  const current = home ? (inFlavours ? FLAVOURS_TAB : 0) : /^\/(cakes|brownies)/.test(pathname) ? 1 : pathname.startsWith("/custom") ? 2 : -1;
+
+  // The chip answers the tap at once instead of waiting for the page to load.
+  const [tapped, setTapped] = useState<number | null>(null);
+  if (tapped === current) setTapped(null);
+  useEffect(() => {
+    if (tapped === null) return;
+    const giveUp = setTimeout(() => setTapped(null), 5000);
+    return () => clearTimeout(giveUp);
+  }, [tapped]);
+  const active = tapped ?? current;
+  // On a page without a tab the chip fades out where it was.
+  const [spot, setSpot] = useState(Math.max(0, active));
+  if (active >= 0 && active !== spot) setSpot(active);
+
+  const tap = (e: React.MouseEvent, i: number) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey) return;
+    setTapped(i);
+    // Already on the home page: only the place on it changes.
+    if (home && (i === 0 || i === FLAVOURS_TAB)) {
+      e.preventDefault();
+      if (i === 0) window.scrollTo(0, 0);
+      else document.getElementById("flavours")?.scrollIntoView();
+    }
+  };
+
   return (
     <nav
       aria-label="Tabs"
-      inert={!docked}
+      inert={!docked || ordering}
       className={clsx(
-        !docked && "translate-y-[110%]",
-        "transition-transform duration-600 ease-out-soft fixed inset-x-0 bottom-0 z-40 border-t border-forest-800 bg-forest-900 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden",
+        (!docked || ordering) && "translate-y-[110%]",
+        "transition-transform duration-400 ease-out-soft fixed inset-x-0 bottom-0 z-40 border-t border-forest-800 bg-forest-900 pb-[max(env(safe-area-inset-bottom),10px)] pt-2 md:hidden",
       )}
     >
-      <ul className="flex">
-        {tabs.map((t) => {
-          const active = t.match(pathname);
+      <ul className="relative flex">
+        {/* One chip that slides along the bar */}
+        <li
+          aria-hidden
+          className={clsx("absolute left-0 top-1 flex h-[30px] w-1/5 justify-center transition-[transform,opacity] duration-300 ease-out-soft", active < 0 && "opacity-0")}
+          style={{ transform: `translateX(${spot * 100}%)` }}
+        >
+          <span className="h-full w-14 rounded-full bg-rose-300" />
+        </li>
+        {tabs.map((t, i) => {
+          const on = i === active;
           const Icon = t.icon;
           return (
-            <li key={t.href} className="flex-1">
-              <Link href={t.href} {...("external" in t ? { target: "_blank", rel: "noreferrer" } : {})} className="flex flex-col items-center gap-1 py-1">
-                <span className="relative grid h-[30px] w-14 place-items-center">
-                  {active && (
-                    <motion.span layoutId="tab-pill" className="absolute inset-0 rounded-full bg-rose-300" transition={{ type: "spring", stiffness: 420, damping: 32 }} />
-                  )}
-                  <Icon className={clsx("relative size-[22px]", active ? "text-forest-900" : "text-forest-100")} />
+            <li key={t.label} className="relative flex-1">
+              <Link
+                href={t.href}
+                {...(t.external ? { target: "_blank", rel: "noreferrer" } : { onClick: (e: React.MouseEvent) => tap(e, i) })}
+                aria-current={on ? "page" : undefined}
+                className="flex flex-col items-center gap-1 py-1"
+              >
+                <span className="grid h-[30px] w-14 place-items-center">
+                  <Icon className={clsx("size-[22px] transition-colors duration-200", on ? "text-forest-900" : "text-forest-100")} />
                 </span>
-                <span className={clsx("text-[12px] font-medium", active ? "text-cream-50" : "text-forest-100")}>{t.label}</span>
+                <span className={clsx("text-[12px] font-medium transition-colors duration-200", on ? "text-cream-50" : "text-forest-100")}>{t.label}</span>
               </Link>
             </li>
           );

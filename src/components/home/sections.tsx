@@ -3,11 +3,13 @@
 import Image from "next/image";
 import Link from "next/link";
 import { motion } from "motion/react";
+import { useEffect, useRef } from "react";
 import { ArrowRight, Cake, MessageSquareText, Upload } from "lucide-react";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
 import { Button, Sticker } from "@/components/ui/button";
 import { ProductCard } from "@/components/product-card";
 import { OCCASIONS, type Product, rs } from "@/lib/data";
+import { useIntro } from "@/lib/intro";
 import { useStore } from "@/lib/store";
 
 /* ---------------- What are we celebrating ---------------- */
@@ -90,7 +92,7 @@ export function Favourites({ products }: { products: Product[] }) {
         </div>
         {/* Mobile: swipeable rail with a peek of the next card. Desktop: 4-up grid. */}
         <Stagger
-          className="no-scrollbar -mx-5 mt-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:mt-12 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0"
+          className="no-scrollbar -mx-5 mt-8 flex snap-x snap-mandatory scroll-px-5 gap-4 overflow-x-auto px-5 pb-2 md:mx-0 md:mt-12 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0"
           gap={0.1}
         >
           {products.slice(0, 4).map((p) => (
@@ -183,10 +185,22 @@ export function Flavours() {
   const seasonal = cake.filter((f) => f.tag === "Seasonal");
   const signature = cake.filter((f) => f.tag === "Signature");
   const sigPrice = signature.find((f) => f.surcharge)?.surcharge;
+  const { setInFlavours } = useIntro();
+  const section = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!section.current) return;
+    // In view = it covers the middle of the screen
+    const seen = new IntersectionObserver((e) => setInFlavours(e[e.length - 1].isIntersecting), { rootMargin: "-50% 0px -50% 0px" });
+    seen.observe(section.current);
+    return () => {
+      seen.disconnect();
+      setInFlavours(false);
+    };
+  }, [setInFlavours]);
   if (!cake.length) return null;
 
   return (
-    <section id="flavours" className="scroll-mt-24 bg-cream-50">
+    <section ref={section} id="flavours" className="scroll-mt-24 bg-cream-50">
       <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-12 md:px-6 md:pb-24 md:pt-16">
         <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
           <div>
@@ -219,7 +233,7 @@ export function Flavours() {
                       <p className="mt-0.5 text-[13px] text-ink-2">{f.note}</p>
                     </div>
                     {f.tag === "Seasonal" && (
-                      <span className="sticker shrink-0 self-start rounded-full bg-rose-100 px-2.5 py-1 text-[10px] text-berry-600">Seasonal</span>
+                      <span className="sticker shrink-0 self-start rounded-full bg-rose-100 px-2.5 py-1 text-[12px]! normal-case tracking-normal! text-berry-600">Seasonal</span>
                     )}
                   </motion.div>
                 </StaggerItem>
@@ -258,13 +272,9 @@ export function Flavours() {
                 <h3 className="font-display mt-4 text-[30px] font-bold leading-tight md:text-[36px]">Our specials</h3>
                 <p className="mt-2 text-[15px] text-forest-100">The ones people come back for. Rich, layered and only made here.</p>
                 <ul className="mt-6 flex flex-col gap-3">
-                  {signature.map((f, i) => (
-                    <motion.li
+                  {signature.map((f) => (
+                    <li
                       key={f.id}
-                      initial={{ opacity: 0, x: 24 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: 0.15 + i * 0.1, duration: 0.6 }}
                       className="flex items-center gap-4 rounded-[18px] bg-forest-800 p-4"
                     >
                       <FlavourDot colour={f.swatch} ring="ring-rose-300/60" />
@@ -272,7 +282,7 @@ export function Flavours() {
                         <p className="font-display text-[20px] font-bold leading-tight">{f.name}</p>
                         <p className="text-[14px] text-rose-300">{f.note}</p>
                       </div>
-                    </motion.li>
+                    </li>
                   ))}
                 </ul>
                 <Link href="/cakes" className="group mt-6 inline-flex items-center gap-2 text-[15px] font-semibold text-cream-50">

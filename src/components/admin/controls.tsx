@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { motion } from "motion/react";
 import clsx from "clsx";
+import { SwitchKnob } from "@/components/ui/controls";
 import { setProductActive, setTakingOrders } from "@/app/admin/actions";
 
 /** Generic async button for one admin action, with a pending state. */
@@ -57,9 +58,9 @@ export function Toggle({ on, onChange, label, disabled, onDark }: { on: boolean;
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={clsx("flex h-7 w-12 shrink-0 items-center rounded-full p-[3px] transition-colors disabled:opacity-50", on ? clsx("justify-end", onDark ? "bg-rose-300" : "bg-forest-800") : clsx("justify-start", onDark ? "bg-white/25" : "bg-line-strong"))}
+      className={clsx("relative flex h-7 w-12 shrink-0 after:absolute after:-inset-2 items-center rounded-full p-[3px] transition-colors disabled:opacity-50", on ? (onDark ? "bg-rose-300" : "bg-forest-800") : onDark ? "bg-white/25" : "bg-line-strong")}
     >
-      <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 32 }} className="size-[22px] rounded-full bg-white shadow" />
+      <SwitchKnob on={on} />
     </button>
   );
 }

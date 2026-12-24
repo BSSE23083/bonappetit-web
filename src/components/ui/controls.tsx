@@ -1,8 +1,10 @@
 "use client";
 
-import { AnimatePresence, motion } from "motion/react";
 import { Minus, Plus } from "lucide-react";
 import clsx from "clsx";
+
+/* Everything here moves with CSS transitions of transform and opacity only. Those run on the phone's
+   graphics chip, so they stay smooth while the page is busy. */
 
 export function Stepper({
   value,
@@ -19,42 +21,21 @@ export function Stepper({
   label?: string;
   size?: "sm" | "md";
 }) {
-  const btn = size === "sm" ? "size-8" : "size-9";
+  const btn = clsx(
+    size === "sm" ? "size-8" : "size-9",
+    "press relative grid place-items-center rounded-full bg-cream-100 text-forest-800 after:absolute after:-inset-1 disabled:opacity-35",
+  );
   return (
     <div role="group" aria-label={label} className="inline-flex h-11 items-center gap-1 rounded-full border border-line bg-white px-1">
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.85 }}
-        onClick={() => onChange(Math.max(min, value - 1))}
-        disabled={value <= min}
-        aria-label="Decrease"
-        className={clsx(btn, "grid place-items-center rounded-full bg-cream-100 text-forest-800 transition-opacity disabled:opacity-35")}
-      >
+      <button type="button" onClick={() => onChange(Math.max(min, value - 1))} disabled={value <= min} aria-label="Decrease" className={btn}>
         <Minus className="size-4" />
-      </motion.button>
-      <span className="relative grid w-8 place-items-center overflow-hidden text-[16px] font-semibold" aria-live="polite">
-        <AnimatePresence mode="popLayout" initial={false}>
-          <motion.span
-            key={value}
-            initial={{ y: 14, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -14, opacity: 0 }}
-            transition={{ type: "spring", stiffness: 500, damping: 30 }}
-          >
-            {value}
-          </motion.span>
-        </AnimatePresence>
+      </button>
+      <span className="grid w-8 place-items-center text-[16px] font-semibold" aria-live="polite">
+        <span key={value} className="swap">{value}</span>
       </span>
-      <motion.button
-        type="button"
-        whileTap={{ scale: 0.85 }}
-        onClick={() => onChange(Math.min(max, value + 1))}
-        disabled={value >= max}
-        aria-label="Increase"
-        className={clsx(btn, "grid place-items-center rounded-full bg-cream-100 text-forest-800 transition-opacity disabled:opacity-35")}
-      >
+      <button type="button" onClick={() => onChange(Math.min(max, value + 1))} disabled={value >= max} aria-label="Increase" className={btn}>
         <Plus className="size-4" />
-      </motion.button>
+      </button>
     </div>
   );
 }
@@ -67,63 +48,50 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
       aria-checked={checked}
       aria-label={label}
       onClick={() => onChange(!checked)}
-      className={clsx(
-        "flex h-7 w-12 shrink-0 items-center rounded-full p-[3px] transition-colors duration-300",
-        checked ? "justify-end bg-forest-800" : "justify-start bg-line-strong",
-      )}
+      className={clsx("flex h-7 w-12 shrink-0 items-center rounded-full p-[3px] transition-colors duration-200", checked ? "bg-forest-800" : "bg-line-strong")}
     >
-      <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 32 }} className="size-[22px] rounded-full bg-white shadow" />
+      <SwitchKnob on={checked} />
     </button>
   );
 }
 
-/** Animated number/price that slides when it changes. */
+export function SwitchKnob({ on }: { on: boolean }) {
+  return <span className={clsx("size-[22px] rounded-full bg-white shadow transition-transform duration-200 ease-out-soft", on && "translate-x-5")} />;
+}
+
+/** A number or price that fades in softly when it changes. */
 export function AnimatedText({ value, className }: { value: string; className?: string }) {
   return (
-    <span className={clsx("relative inline-flex overflow-hidden whitespace-nowrap", className)}>
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={value}
-          initial={{ y: "100%", opacity: 0 }}
-          animate={{ y: "0%", opacity: 1 }}
-          exit={{ y: "-100%", opacity: 0 }}
-          transition={{ type: "spring", stiffness: 420, damping: 32 }}
-        >
-          {value}
-        </motion.span>
-      </AnimatePresence>
+    <span className={clsx("inline-flex whitespace-nowrap", className)}>
+      <span key={value} className="swap">{value}</span>
     </span>
   );
 }
 
-/** Pill chip with a sliding selected background (pass a shared layoutId per group). */
-export function Chip({
-  selected,
-  onClick,
-  children,
-  group,
-  disabled,
-}: {
-  selected: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-  group: string;
-  disabled?: boolean;
-}) {
+/** The green outline of a chosen card. It fades in where it is, rather than travelling from the last choice. */
+export function Chosen({ on }: { on: boolean }) {
   return (
-    <motion.button
+    <span
+      aria-hidden
+      className={clsx("absolute -inset-px rounded-[16px] border-2 border-forest-800 bg-forest-50 transition-opacity duration-150", on ? "opacity-100" : "opacity-0")}
+    />
+  );
+}
+
+/** Pill chip. */
+export function Chip({ selected, onClick, children, disabled }: { selected: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }) {
+  return (
+    <button
       type="button"
-      whileTap={{ scale: 0.94 }}
       onClick={onClick}
       disabled={disabled}
       aria-pressed={selected}
       className={clsx(
-        "relative inline-flex h-10 items-center rounded-full px-[18px] text-[14px] font-semibold transition-colors disabled:opacity-40",
-        selected ? "text-cream-50" : "border border-line bg-white text-ink hover:border-line-strong",
+        "press inline-flex h-10 items-center rounded-full border px-[18px] text-[14px] font-semibold disabled:opacity-40",
+        selected ? "border-forest-800 bg-forest-800 text-cream-50" : "border-line bg-white text-ink hover:border-line-strong",
       )}
     >
-      {selected && <motion.span layoutId={`chip-${group}`} className="absolute inset-0 rounded-full bg-forest-800" transition={{ type: "spring", stiffness: 420, damping: 32 }} />}
-      <span className="relative">{children}</span>
-    </motion.button>
+      {children}
+    </button>
   );
 }

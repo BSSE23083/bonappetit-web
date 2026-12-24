@@ -12,23 +12,30 @@ type Intro = {
   /** Scroll position (px) where the opening ends and the first section reaches the top. */
   end: RefObject<number>;
   setEnd: (px: number) => void;
+  setInFlavours: (v: boolean) => void;
 };
 
 const Ctx = createContext<Intro | null>(null);
 /** The cake has turned: the logo docks and the nav bar comes in. Reverses when scrolling back up.
     Kept apart, so the cake scene, which only sets it, isn't redrawn in the middle of a scroll. */
 const PassedCtx = createContext(false);
+/** The home page's flavours section is what the visitor is looking at: the tab bar marks it. */
+const FlavoursCtx = createContext(false);
+export const useInFlavours = () => useContext(FlavoursCtx);
 
 export function IntroProvider({ children }: { children: React.ReactNode }) {
   const [passed, setPassed] = useState(false);
+  const [inFlavours, setInFlavours] = useState(false);
   const end = useRef(0);
   const setEnd = useCallback((px: number) => {
     end.current = px;
   }, []);
-  const value = useMemo(() => ({ setPassed, end, setEnd }), [setEnd]);
+  const value = useMemo(() => ({ setPassed, end, setEnd, setInFlavours }), [setEnd]);
   return (
     <Ctx.Provider value={value}>
-      <PassedCtx.Provider value={passed}>{children}</PassedCtx.Provider>
+      <PassedCtx.Provider value={passed}>
+        <FlavoursCtx.Provider value={inFlavours}>{children}</FlavoursCtx.Provider>
+      </PassedCtx.Provider>
     </Ctx.Provider>
   );
 }

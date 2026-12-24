@@ -51,7 +51,8 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
   // No zoom while the cake turns: the browser snaps the moving picture to whole pixels, so it would hop.
   const scale = useTransform(progress, [SOFT[0], DIM[1]], [1, 1.06]);
   const hint = useTransform(progress, [0, 0.05], [1, 0]);
-  const hintVisibility = useTransform(progress, (p) => (p >= 0.05 ? "hidden" : "visible"));
+  // Taken out altogether once gone: an endless animation costs every frame even while it is invisible.
+  const hintDisplay = useTransform(progress, (p) => (p >= 0.05 ? "none" : "flex"));
 
   // Scroll → progress and nav bar
   useEffect(() => {
@@ -69,6 +70,8 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
       setPassed(p >= DOCK_AT);
     };
     const measure = () => {
+      // The page may have just jumped to a place further down (/#flavours), before any scroll event.
+      scrollY.set(window.scrollY);
       len = runway.current?.offsetHeight ?? 0;
       vh = stage.current?.offsetHeight ?? 0;
       sectionH = section.current?.offsetHeight ?? 0;
@@ -163,7 +166,7 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
           type="button"
           onClick={skip}
           aria-label="Scroll to the shop"
-          style={{ opacity: hint, visibility: hintVisibility }}
+          style={{ opacity: hint, display: hintDisplay }}
           className="absolute left-1/2 top-[calc(100svh-92px)] flex -translate-x-1/2 flex-col items-center gap-2.5 px-6 py-2 text-cream-100 motion-reduce:hidden"
         >
           <span className="text-[13px] font-medium tracking-[0.02em]">Scroll</span>

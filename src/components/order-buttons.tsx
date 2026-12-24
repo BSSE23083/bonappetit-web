@@ -17,11 +17,14 @@ export function OrderButtons({
   text,
   check,
   compact,
+  stacked,
   label = "Order on WhatsApp",
 }: {
   text: () => string;
   check?: () => boolean;
   compact?: boolean;
+  /** One button per row, for narrow columns. */
+  stacked?: boolean;
   label?: string;
 }) {
   const { settings, wa } = useStore();
@@ -59,19 +62,19 @@ export function OrderButtons({
   }
 
   return (
-    <div className={clsx("flex gap-2", compact ? "min-w-0 flex-1 flex-row" : "w-full flex-col sm:flex-row")}>
+    <div className={clsx("flex gap-2", compact ? "min-w-0 flex-1 flex-row" : "w-full flex-col", !compact && !stacked && "sm:flex-row")}>
       <motion.button
         type="button"
         onClick={openWhatsApp}
         whileHover={{ scale: 1.02 }}
         whileTap={{ scale: 0.96 }}
-        className="btn-shine relative flex h-[52px] flex-1 items-center justify-center gap-2 overflow-hidden rounded-full bg-[#25D366] text-[16px] font-semibold text-white transition-colors hover:bg-[#1ebe5a]"
+        className="btn-shine relative flex h-[52px] shrink-0 grow basis-auto items-center whitespace-nowrap justify-center gap-2 overflow-hidden rounded-full bg-[#25D366] text-[16px] font-semibold text-white transition-colors hover:bg-[#1ebe5a]"
       >
         <WhatsAppIcon className="size-5" />
         {compact ? "WhatsApp" : label}
       </motion.button>
       {ig && (
-        <div className={clsx("relative", compact ? "shrink-0" : "sm:w-[44%]")}>
+        <div className={clsx("relative", compact ? "shrink-0" : !stacked && "sm:w-[44%]")}>
           <motion.button
             type="button"
             onClick={openInstagram}

@@ -99,7 +99,7 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
         )}
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_360px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="flex flex-col gap-4">
           <Card title="Basics">
             <div className="grid gap-4">
@@ -130,22 +130,22 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
             <ul className="flex flex-col gap-2">
               <AnimatePresence initial={false}>
                 {sizes.map((s) => (
-                  <motion.li key={s.key} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="grid grid-cols-[90px_1fr_120px_auto_auto] items-center gap-2">
+                  <motion.li key={s.key} layout initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] items-center gap-2 border-b border-line pb-3 last:border-0 last:pb-0 sm:grid-cols-[90px_minmax(0,1fr)_120px_auto_auto] sm:border-0 sm:pb-0">
                     <input value={s.label} onChange={(e) => setSizes((r) => r.map((x) => (x.key === s.key ? { ...x, label: e.target.value } : x)))} placeholder={category === "cakes" ? "2 lb" : "6 pcs"} aria-label="Size" className={inputCls} />
-                    <input value={s.serves ?? ""} onChange={(e) => setSizes((r) => r.map((x) => (x.key === s.key ? { ...x, serves: e.target.value } : x)))} placeholder="Serves (optional)" aria-label="Serves" className={inputCls} />
-                    <span className="relative">
+                    <input value={s.serves ?? ""} onChange={(e) => setSizes((r) => r.map((x) => (x.key === s.key ? { ...x, serves: e.target.value } : x)))} placeholder="Serves (optional)" aria-label="Serves" className={`${inputCls} col-span-2 sm:col-span-1`} />
+                    <span className="relative order-first col-start-2 row-start-1 sm:order-none sm:col-start-auto sm:row-start-auto">
                       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[13px] text-ink-3">Rs</span>
-                      <input value={s.price || ""} inputMode="numeric" onChange={(e) => setSizes((r) => r.map((x) => (x.key === s.key ? { ...x, price: Number(e.target.value.replace(/\D/g, "")) } : x)))} aria-label="Price" className={`${inputCls} pl-9 text-right font-semibold`} />
+                      <input value={s.price || ""} inputMode="numeric" onChange={(e) => setSizes((r) => r.map((x) => (x.key === s.key ? { ...x, price: Number(e.target.value.replace(/\D/g, "")) } : x)))} aria-label="Price" className={`${inputCls} pl-8! pr-2.5! text-right font-semibold`} />
                     </span>
                     <Toggle on={s.available !== false} onChange={(v) => setSizes((r) => r.map((x) => (x.key === s.key ? { ...x, available: v } : x)))} label="Available" />
-                    <button type="button" onClick={() => setSizes((r) => r.filter((x) => x.key !== s.key))} aria-label="Remove size" className="grid size-9 place-items-center rounded-full text-ink-3 hover:bg-cream-100">
+                    <button type="button" onClick={() => setSizes((r) => r.filter((x) => x.key !== s.key))} aria-label="Remove size" className="col-start-3 row-start-1 grid size-11 sm:col-start-auto sm:row-start-auto place-items-center rounded-full text-ink-3 hover:bg-cream-100">
                       <X className="size-4" />
                     </button>
                   </motion.li>
                 ))}
               </AnimatePresence>
             </ul>
-            <button type="button" onClick={() => setSizes((r) => [...r, { key: Date.now(), id: "", label: "", price: 0, available: true }])} className="mt-3 inline-flex items-center gap-1.5 text-[14px] font-semibold text-forest-800">
+            <button type="button" onClick={() => setSizes((r) => [...r, { key: Date.now(), id: "", label: "", price: 0, available: true }])} className="mt-2 inline-flex h-11 items-center gap-1.5 text-[14px] font-semibold text-forest-800">
               <Plus className="size-4" /> Add size
             </button>
             <p className="mt-2 text-[12px] text-ink-3">Switch a size off to stop selling it for now.</p>
@@ -183,7 +183,7 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
               {images.map((im, i) => (
                 <div key={im.src + i} className="group relative aspect-square overflow-hidden rounded-xl bg-cream-200">
                   <Image src={im.src} alt="" fill sizes="110px" className="object-cover" style={{ objectPosition: im.position ?? "center", scale: im.zoom ?? 1 }} />
-                  {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-md bg-forest-800 px-1.5 text-[10px] font-bold text-cream-50">COVER</span>}
+                  {i === 0 && <span className="absolute left-1.5 top-1.5 rounded-md bg-forest-800 px-1.5 text-[12px] font-bold text-cream-50">Cover</span>}
                   <div className="absolute inset-x-1 bottom-1 flex justify-between opacity-100 md:opacity-0 md:group-hover:opacity-100">
                     {i > 0 && (
                       <button type="button" onClick={() => setImages((a) => [a[i], ...a.filter((_, j) => j !== i)])} aria-label="Make cover" className="grid size-7 place-items-center rounded-full bg-white/90">
@@ -200,7 +200,7 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
                 <div key={n.key} className="relative aspect-square overflow-hidden rounded-xl ring-2 ring-forest-600">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={n.url} alt="" className="size-full object-cover" />
-                  <span className="absolute left-1.5 top-1.5 rounded-md bg-forest-600 px-1.5 text-[10px] font-bold text-cream-50">NEW</span>
+                  <span className="absolute left-1.5 top-1.5 rounded-md bg-forest-600 px-1.5 text-[12px] font-bold text-cream-50">New</span>
                   <button type="button" onClick={() => setNewImgs((a) => a.filter((x) => x.key !== n.key))} aria-label="Remove" className="absolute right-1 top-1 grid size-7 place-items-center rounded-full bg-white/90 text-berry-600">
                     <X className="size-3.5" />
                   </button>
@@ -236,7 +236,7 @@ export function ProductForm({ product, flavours, category: initialCat }: { produ
                             type="button"
                             aria-pressed={on}
                             onClick={() => setOccasions((l) => (on ? l.filter((x) => x !== o.id) : [...l, o.id]))}
-                            className={clsx("h-9 rounded-full border px-3.5 text-[13px] font-semibold transition-colors", on ? "border-forest-800 bg-forest-800 text-cream-50" : "border-line bg-white text-ink hover:border-line-strong")}
+                            className={clsx("h-10 rounded-full border px-3.5 text-[13px] font-semibold transition-colors", on ? "border-forest-800 bg-forest-800 text-cream-50" : "border-line bg-white text-ink hover:border-line-strong")}
                           >
                             {o.short}
                           </button>

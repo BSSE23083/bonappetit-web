@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { Calendar, Check, ChevronDown, Clock, Gift, Heart, Store, Users } from "lucide-react";
+import { Calendar, Check, ChevronDown, Clock, Gift, Store, Users } from "lucide-react";
 import clsx from "clsx";
 import { ProductCard, ProductImage } from "@/components/product-card";
+import { SaveButton } from "@/components/save-button";
 import { Reveal, SplitHeading, Stagger, StaggerItem } from "@/components/motion";
-import { AnimatedText, Stepper, Switch } from "@/components/ui/controls";
+import { AnimatedText, Chosen, Stepper, Switch } from "@/components/ui/controls";
 import { HowToOrder, OrderButtons, OrderHint } from "@/components/order-buttons";
 import { type Flavour, type Product, productHref, rs } from "@/lib/data";
 import { earliestOrderDate, prettyDate } from "@/lib/dates";
@@ -36,7 +37,6 @@ export function ProductView({ product, related }: { product: Product; related: P
   const [flavourId, setFlavourId] = useState(flavours[0]?.id);
   const [message, setMessage] = useState("");
   const [qty, setQty] = useState(1);
-  const [fav, setFav] = useState(false);
   const [gift, setGift] = useState(true);
 
   const size = product.sizes.find((s) => s.id === sizeId)!;
@@ -133,14 +133,7 @@ export function ProductView({ product, related }: { product: Product; related: P
               </AnimatePresence>
               {/* soft fade into the page on mobile, no hard cut */}
               <div className="pointer-events-none absolute inset-x-0 -bottom-px h-40 bg-gradient-to-b from-transparent via-cream-50/70 to-cream-50 md:hidden" />
-              <motion.button
-                whileTap={{ scale: 0.85 }}
-                onClick={() => setFav((f) => !f)}
-                aria-label="Save"
-                className="absolute right-4 top-4 grid size-12 place-items-center rounded-full bg-white shadow"
-              >
-                <Heart className={clsx("size-5 transition-colors", fav ? "fill-berry-600 text-berry-600" : "text-ink")} />
-              </motion.button>
+              <SaveButton slug={product.slug} name={product.name} className="absolute right-4 top-4 size-12" />
             </div>
             {product.images.length > 1 && (
               <div className="hidden gap-4 pt-4 md:flex">
@@ -163,7 +156,7 @@ export function ProductView({ product, related }: { product: Product; related: P
 
           {/* Details */}
           <div className="relative -mt-16 px-5 pb-36 md:mt-0 md:px-0 md:pb-16">
-            <Reveal y={16}>
+            <Reveal>
               <span className="sticker inline-flex rounded-full bg-rose-100 px-3.5 py-2 text-berry-600">
                 {product.category === "cakes" ? "Cakes" : "Brownies"}
                 {product.badge ? ` · ${product.badge}` : ""}
@@ -177,7 +170,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                 {!isBox && flavour ? ` · ${flavour.name}` : ""}
               </span>
             </div>
-            <Reveal delay={0.1} y={16}>
+            <Reveal delay={0.1}>
               <p className="mt-4 text-[16px] leading-relaxed text-ink-2 md:text-[17px]">{product.description}</p>
             </Reveal>
 
@@ -190,34 +183,26 @@ export function ProductView({ product, related }: { product: Product; related: P
                   const on = s.id === sizeId;
                   const off = s.available === false;
                   return (
-                    <motion.button
+                    <button
                       key={s.id}
-                      whileTap={off ? undefined : { scale: 0.95 }}
                       onClick={() => pickSize(s.id)}
                       disabled={off}
                       aria-pressed={on}
                       className={clsx(
-                        "relative flex h-[68px] flex-col items-center justify-center rounded-[16px] border transition-colors disabled:opacity-40",
-                        on ? "border-transparent" : "border-line bg-white hover:border-line-strong",
+                        "press relative flex h-[68px] flex-col items-center justify-center rounded-[16px] border border-line bg-white disabled:opacity-40",
                       )}
                     >
-                      {on && (
-                        <motion.span
-                          layoutId="size-active"
-                          className="absolute inset-0 rounded-[16px] border-2 border-forest-800 bg-forest-50"
-                          transition={{ type: "spring", stiffness: 420, damping: 32 }}
-                        />
-                      )}
+                      <Chosen on={on} />
                       <span className="relative text-[16px] font-semibold">{s.label}</span>
                       <span className="relative text-[13px] text-ink-2">{off ? "Sold out" : rs(s.price)}</span>
-                    </motion.button>
+                    </button>
                   );
                 })}
               </div>
               {size.serves && (
-                <motion.p key={size.serves} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="mt-3 inline-flex items-center gap-2 rounded-xl bg-forest-50 px-3.5 py-2.5 text-[14px] font-medium text-forest-800">
+                <p key={size.serves} className="swap mt-3 inline-flex! items-center gap-2 rounded-xl bg-forest-50 px-3.5 py-2.5 text-[14px] font-medium text-forest-800">
                   <Users className="size-4" /> {size.label} serves {size.serves}
-                </motion.p>
+                </p>
               )}
             </Block>
 
@@ -230,35 +215,31 @@ export function ProductView({ product, related }: { product: Product; related: P
                   {g.title}
                   {g.note && <span className="text-[12px] font-semibold normal-case tracking-normal text-berry-600">{g.note}</span>}
                 </p>
-                <div className="grid gap-2.5 sm:grid-cols-2">
+                <div className="grid gap-2.5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2">
                   {g.items.map((f) => {
                     const on = f.id === flavourId;
                     return (
-                      <motion.button
+                      <button
                         key={f.id}
-                        whileTap={{ scale: 0.97 }}
                         onClick={() => setFlavourId(f.id)}
                         aria-pressed={on}
                         className={clsx(
-                          "relative flex items-center gap-3 rounded-[16px] border px-4 py-3 text-left transition-colors",
-                          on ? "border-transparent" : "border-line bg-white hover:border-line-strong",
+                          "press relative flex items-center gap-3 rounded-[16px] border border-line bg-white px-4 py-3 text-left",
                         )}
                       >
-                        {on && (
-                          <motion.span layoutId="flavour-active" className="absolute inset-0 rounded-[16px] border-2 border-forest-800 bg-forest-50" transition={{ type: "spring", stiffness: 420, damping: 32 }} />
-                        )}
+                        <Chosen on={on} />
                         <span className="relative size-7 shrink-0 rounded-full ring-1 ring-black/5" style={{ background: f.swatch }} />
                         <span className="relative flex-1">
                           <span className="block text-[15px] font-semibold">{f.name}</span>
                           <span className="block text-[13px] text-ink-2">
                             {f.note}
-                            {f.surcharge ? <b className="font-semibold text-ink"> · + {rs(f.surcharge)}</b> : null}
+                            {f.surcharge && !g.note.startsWith("+") ? <b className="font-semibold text-ink"> · + {rs(f.surcharge)}</b> : null}
                           </span>
                         </span>
                         <span className={clsx("relative grid size-[22px] place-items-center rounded-full border-2 transition-colors", on ? "border-forest-800 bg-forest-800" : "border-line-strong bg-white")}>
-                          {on && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }}><Check className="size-3 text-cream-50" strokeWidth={3.5} /></motion.span>}
+                          <Check className={clsx("size-3 text-cream-50 transition-opacity duration-150", !on && "opacity-0")} strokeWidth={3.5} />
                         </span>
-                      </motion.button>
+                      </button>
                     );
                   })}
                 </div>
@@ -276,7 +257,7 @@ export function ProductView({ product, related }: { product: Product; related: P
                   </span>
                 </div>
                 <div className="mt-3 h-2 overflow-hidden rounded-full bg-line">
-                  <motion.div className="h-full rounded-full bg-forest-800" animate={{ width: `${(filled / pieces) * 100}%` }} transition={{ type: "spring", stiffness: 200, damping: 26 }} />
+                  <div className="h-full origin-left rounded-full bg-forest-800 transition-transform duration-300 ease-out-soft" style={{ transform: `scaleX(${filled / pieces})` }} />
                 </div>
                 <ul className="mt-2 divide-y divide-line">
                   {flavours.map((f) => {
@@ -395,7 +376,7 @@ export function ProductView({ product, related }: { product: Product; related: P
       </section>
 
       {/* Mobile sticky order bar */}
-      <div className="fixed inset-x-0 bottom-[74px] z-30 border-t border-line bg-white px-5 py-3 shadow-[0_-8px_24px_rgb(42_28_23/0.08)] md:hidden">
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white px-5 pb-[max(env(safe-area-inset-bottom),12px)] pt-3 shadow-[0_-8px_24px_rgb(42_28_23/0.08)] md:hidden">
         <OrderHint className="mb-2 text-[13px] text-forest-900" />
         <div className="flex items-center gap-4">
           <div className="shrink-0">
@@ -410,7 +391,7 @@ export function ProductView({ product, related }: { product: Product; related: P
         <section className="bg-cream-100 pb-6">
           <div className="mx-auto max-w-[1200px] px-5 pb-16 pt-12 md:px-6 md:pt-16">
             <SplitHeading text="You may also like" className="display-lg text-[34px] text-forest-900 md:text-[48px]" />
-            <Stagger className="no-scrollbar -mx-5 mt-8 flex snap-x gap-4 overflow-x-auto px-5 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
+            <Stagger className="no-scrollbar -mx-5 mt-8 flex snap-x scroll-px-5 gap-4 overflow-x-auto px-5 md:mx-0 md:grid md:grid-cols-4 md:gap-6 md:overflow-visible md:px-0">
               {related.map((p) => (
                 <StaggerItem key={p.slug} className="w-[64%] shrink-0 snap-start sm:w-[42%] md:w-auto">
                   <ProductCard product={p} />
@@ -426,7 +407,7 @@ export function ProductView({ product, related }: { product: Product; related: P
 
 function Block({ title, sub, children }: { title: string; sub?: string; children: React.ReactNode }) {
   return (
-    <Reveal y={20} className="mt-8">
+    <Reveal className="mt-8">
       <h2 className="text-[18px] font-bold">{title}</h2>
       {sub && <p className="mt-0.5 text-[13px] text-ink-2">{sub}</p>}
       <div className="mt-3.5">{children}</div>
@@ -465,17 +446,13 @@ function Accordion({ items }: { items: [string, string][] }) {
         <div key={t}>
           <button onClick={() => setOpen(open === i ? null : i)} className="flex h-14 w-full items-center justify-between text-left text-[15px] font-semibold" aria-expanded={open === i}>
             {t}
-            <motion.span animate={{ rotate: open === i ? 180 : 0 }}>
-              <ChevronDown className="size-5" />
-            </motion.span>
+            <ChevronDown className={clsx("size-5 transition-transform duration-200", open === i && "rotate-180")} />
           </button>
-          <AnimatePresence initial={false}>
-            {open === i && (
-              <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease: EASE }} className="overflow-hidden">
+          {open === i && (
+            <div className="page-in">
                 <p className="pb-4 text-[15px] leading-relaxed text-ink-2">{body}</p>
-              </motion.div>
-            )}
-          </AnimatePresence>
+            </div>
+          )}
         </div>
       ))}
     </div>
