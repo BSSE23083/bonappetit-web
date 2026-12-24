@@ -37,7 +37,9 @@ export function OrderButtons({
   const openInstagram = async () => {
     if (paused || (check && !check())) return;
     // Open the window first (inside the click) so pop-up blockers allow it, then copy.
-    const win = window.open(ig, "_blank", "noopener");
+    // No "noopener" here: with it, open() always returns null and we could not tell if it was blocked.
+    const win = window.open(ig, "_blank");
+    if (win) win.opener = null;
     try {
       await navigator.clipboard.writeText(text());
       setCopied(true);
