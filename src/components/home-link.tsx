@@ -14,6 +14,8 @@ export function HomeLink({ onClick, ...rest }: Omit<ComponentProps<typeof Link>,
         onClick?.(e);
         if (window.location.pathname !== "/" || e.metaKey || e.ctrlKey || e.shiftKey) return;
         e.preventDefault();
+        // The address may still say "#flavours"
+        if (window.location.hash) window.history.replaceState(null, "", "/");
         const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
         window.scrollTo({ top: 0, behavior: still ? "instant" : "smooth" });
       }}
