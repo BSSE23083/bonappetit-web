@@ -1,7 +1,7 @@
 /**
  * Packs the phone version of the cake opening into public/intro/tall/:
  *   node scripts/intro-turn.mjs      (after intro-frames.mjs, intro-motion.py and intro-soft.mjs)
- * turn-1.bin  every third picture, enough to turn the whole cake; loaded right with the page
+ * turn-1.bin  about every third picture, enough to turn the whole cake; loaded right with the page
  * turn-2.bin  the ones in between
  * start.webp  the whole scene as it looks at the first of them, shown until the cake can turn
  * Phones keep every picture in graphics memory (src/lib/cake-turn.ts), so they are close to the size
@@ -24,7 +24,15 @@ const ids = [];
 angles.forEach((a, i) => {
   if (i >= FIRST && (!ids.length || a - angles[ids.at(-1)] >= 0.8)) ids.push(i);
 });
-const early = (k) => k % 3 === 0 || k === ids.length - 1;
+// About every third, but never further apart than the player can bridge (MAX_TURN in cake-player.ts).
+const firstSet = new Set([0, ids.length - 1]);
+let prev = 0;
+for (let k = 1; k < ids.length - 1; k++) {
+  if (k - prev < 3 && angles[ids[k + 1]] - angles[ids[prev]] <= 4.2) continue;
+  firstSet.add(k);
+  prev = k;
+}
+const early = (k) => firstSet.has(k);
 
 for (const [name, list] of [["turn-1", ids.filter((_, k) => early(k))], ["turn-2", ids.filter((_, k) => !early(k))]]) {
   const pics = await Promise.all(list.map((i) => sharp(file(i)).resize(...SIZE, { fit: "fill" }).webp({ quality: 82, effort: 6, smartSubsample: true }).toBuffer()));

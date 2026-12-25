@@ -1,23 +1,24 @@
 /* The cake opening on phones. Every picture is put in graphics memory while the page loads, so a scroll
    only has to say how far the cake has turned: nothing is unpacked or copied on the way.
    Like cake-player.ts it draws any angle, by moving the two nearest pictures to the exact spot. */
-import { JUMPS, MAX_TURN, ROUGH_TURN, VERT, readPack, type CakeEvent, type CakePlayer, type Motion } from "./cake-player";
+import { JUMPS, MAX_TURN, MIDDLE, ROUGH_TURN, VERT, readPack, type CakeEvent, type CakePlayer, type Motion } from "./cake-player";
 import type { Packed, Unpacked } from "./cake-unpack";
 
 const FRAG = `precision highp float;
-varying vec2 v;uniform sampler2D la,ca,lb,cb,f;uniform float t,turn,scale,mixing,smear;uniform vec2 size;
+varying vec2 v;uniform sampler2D la,ca,lb,cb,f;uniform float t,turn,scale,mixing,smear,zoom,middle;uniform vec2 size;
 vec3 at(sampler2D l,sampler2D c,vec2 p){
   float y=texture2D(l,p).r;vec2 q=texture2D(c,p).ra-128./255.;
   return vec3(y+q.y/.713,y-q.x*.344-q.y*.714,y+q.x/.564);
 }
 void main(){
-  vec2 way=(texture2D(f,v).ra*255.-128.)/scale/size,m=way*turn;
+  vec2 o=vec2(.5,middle),q=o+(v-o)/zoom;
+  vec2 way=(texture2D(f,q).ra*255.-128.)/scale/size,m=way*turn;
   float k=clamp((t-.5)*mixing+.5,0.,1.);
   vec3 c=vec3(0.);
   if(smear>0.){
     // Spinning fast: smeared along the turn like a camera would, or the eye sees a row of separate cakes.
-    for(int i=-3;i<=3;i++){vec2 p=v+way*smear*float(i)/6.;c+=mix(at(la,ca,p-m*t),at(lb,cb,p+m*(1.-t)),k)/7.;}
-  }else c=mix(at(la,ca,v-m*t),at(lb,cb,v+m*(1.-t)),k);
+    for(int i=-3;i<=3;i++){vec2 p=q+way*smear*float(i)/6.;c+=mix(at(la,ca,p-m*t),at(lb,cb,p+m*(1.-t)),k)/7.;}
+  }else c=mix(at(la,ca,q-m*t),at(lb,cb,q+m*(1.-t)),k);
   // Soft edges, so the moving part melts into the still background.
   vec2 e=clamp(v/vec2(.025,.03),0.,1.)*clamp((1.-v)/vec2(.025,.05),0.,1.);
   gl_FragColor=vec4(c,1.)*e.x*e.y;
@@ -32,7 +33,7 @@ const WAITING = 6;
     (units of motion.json a second; the whole turn is about 150). A flick then speeds it up and lets it run
     out evenly, instead of throwing it a third of the way round between two screen refreshes. */
 const DELAY = 0.06;
-const TOP_SPEED = 170;
+const TOP_SPEED = 220;
 /** From this speed on the picture is smeared, for as long as a camera's shutter would be open (seconds). */
 const SMEAR_FROM = 45;
 const SHUTTER = 0.012;
@@ -47,7 +48,7 @@ export function canTurn() {
   }
 }
 
-/** seek(0–1) sets how far the cake has turned. `lean` makes do with a third of the pictures, for phones short of memory. */
+/** `lean` makes do with a third of the pictures, for phones short of memory. */
 export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: number, lean: boolean, tell: (e: CakeEvent) => void): CakePlayer {
   const gone = new AbortController();
   const { signal } = gone;
@@ -56,6 +57,7 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
   let alive = true;
   let raf = 0;
   let share = 0;
+  let zoomTo = 1;
   let wake = () => {};
 
   const run = async () => {
@@ -106,8 +108,8 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
     const [motion, some] = await Promise.all([fetch("/intro/motion.json", { signal }).then((r) => r.json() as Promise<Motion>), first.list]);
     if (!alive) return;
     if (!some.length) throw new Error("No pictures");
-    // A place for every frame of the video from the first one on; most stay empty.
-    ids = motion.angles.map((_, i) => i).filter((i) => i >= some[0]);
+    // A place for every frame of the video between the first and the last picture; most stay empty.
+    ids = motion.angles.map((_, i) => i).filter((i) => i >= some[0] && i <= some[some.length - 1]);
     ids.forEach((id, k) => place.set(id, k));
     angles = ids.map((i) => motion.angles[i] - motion.angles[some[0]]);
     const last = ids.length - 1;
@@ -152,6 +154,8 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
     texture(4, g.LUMINANCE_ALPHA, ...motion.grid, Uint8Array.from(atob(motion.field), (c) => c.charCodeAt(0)));
     g.uniform1f(at("scale"), motion.scale);
     g.uniform2f(at("size"), ...motion.frame);
+    g.uniform1f(at("middle"), MIDDLE[scene]);
+    const uZoom = at("zoom");
     const uT = at("t");
     const uTurn = at("turn");
     const uMixing = at("mixing");
@@ -163,6 +167,7 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
 
     let angle = 0;
     let speed = 0;
+    let zoom = 1;
     let before = 0;
     let count = 0;
     let shown = "";
@@ -189,14 +194,18 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
       const wanted = share * total;
       const target = Math.min(wanted, reach < 0 ? 0 : angles[reach]);
       // It appears where the visitor already is, fading in over the still, instead of racing there.
-      if (!drawn) angle = target;
-      const moving = Math.abs(target - angle) > 0.002 || Math.abs(speed) > 0.05;
+      if (!drawn) {
+        angle = target;
+        zoom = zoomTo;
+      }
+      const moving = Math.abs(target - angle) > 0.002 || Math.abs(speed) > 0.05 || Math.abs(zoomTo - zoom) > 0.00002;
       // While the cake turns the scroll comes first: now and then one picture. Quicker while it stands still.
       count++;
       for (let n = !drawn ? 4 : !moving ? 3 : count % 4 ? 0 : 1; n > 0; n--) store();
       if (reach >= 0 && (drawn || angles[reach] >= wanted)) {
         const dt = before ? Math.min(50, now - before) / 1000 : 0.016;
         before = moving ? now : 0;
+        zoom = moving ? zoom + (zoomTo - zoom) * (1 - Math.exp(-dt / DELAY)) : zoomTo;
         if (moving) {
           // A spring that never overshoots, so the uneven steps of a scroll come out as one even movement
           const far = DELAY * TOP_SPEED;
@@ -221,7 +230,7 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
         const smear = Math.max(0, Math.abs(speed) - SMEAR_FROM) * SHUTTER;
         const turn = angles[b] - angles[a];
         const t = turn ? Math.min(1, Math.max(0, (angle - angles[a]) / turn)) : 0;
-        const key = `${a} ${b} ${t.toFixed(4)} ${smear.toFixed(2)}`;
+        const key = `${a} ${b} ${t.toFixed(4)} ${smear.toFixed(2)} ${zoom.toFixed(5)}`;
         if (key !== shown) {
           const A = ready[a]!;
           const B = ready[b]!;
@@ -229,6 +238,7 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
           bind(1, A.colour);
           bind(2, B.light);
           bind(3, B.colour);
+          g.uniform1f(uZoom, zoom);
           g.uniform1f(uT, t);
           g.uniform1f(uTurn, turn);
           g.uniform1f(uSmear, smear);
@@ -256,8 +266,9 @@ export function turnCake(canvas: HTMLCanvasElement, scene: string, maxWidth: num
   });
 
   return {
-    seek(s) {
+    seek(s, z) {
       share = s;
+      zoomTo = z;
       wake();
     },
     stop() {

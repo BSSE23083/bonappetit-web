@@ -4,14 +4,14 @@ import { playCake, type CakePlayer } from "./cake-player";
 export type CakeStart = { canvas: OffscreenCanvas; scene: string; size: { w: number; h: number }; saveData: boolean; origin: string };
 
 let player: CakePlayer | undefined;
-let share = 0;
+let at: [number, number] = [0, 1];
 
-self.onmessage = ({ data }: MessageEvent<CakeStart | number>) => {
-  if (typeof data === "number") {
-    share = data;
-    player?.seek(data);
+self.onmessage = ({ data }: MessageEvent<CakeStart | [number, number]>) => {
+  if (Array.isArray(data)) {
+    at = data;
+    player?.seek(...at);
   } else {
     player = playCake(data.canvas, data.scene, data.size, data.saveData, data.origin, (e) => self.postMessage(e));
-    player.seek(share);
+    player.seek(...at);
   }
 };

@@ -8,23 +8,28 @@ type Surface<T> = {
   upload: (img: ImageBitmap) => T;
   free: (t: T) => void;
   /** Between a and b: t is how far (0–1), turn the angle from a to b. Rough pairs are mixed all the way across. */
-  draw: (a: T, b: T, t: number, turn: number, rough: boolean) => void;
+  draw: (a: T, b: T, t: number, turn: number, rough: boolean, zoom: number) => void;
 };
+
+/** The zoom is drawn inside the canvas, whose box stands still: browsers place a scaled canvas on whole
+    pixels, so it would hop. This is the middle of the screen, as a share of the canvas's height (.intro-cake). */
+export const MIDDLE: Record<string, number> = { wide: 0.41737, tall: 0.43369 };
 
 export const VERT = "attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0.,1.);}";
 const FRAG = `precision highp float;
-varying vec2 v;uniform sampler2D a,b,f;uniform float t,turn,scale,mixing;uniform vec2 size;
+varying vec2 v;uniform sampler2D a,b,f;uniform float t,turn,scale,mixing,zoom,middle;uniform vec2 size;
 void main(){
-  vec2 m=(texture2D(f,v).ra*255.-128.)/scale*turn/size;
+  vec2 o=vec2(.5,middle),q=o+(v-o)/zoom;
+  vec2 m=(texture2D(f,q).ra*255.-128.)/scale*turn/size;
   // Both frames are moved to the same spot, so one alone will do; mixing is kept short because it softens the picture.
   float k=clamp((t-.5)*mixing+.5,0.,1.);
-  vec3 c=mix(texture2D(a,v-m*t).rgb,texture2D(b,v+m*(1.-t)).rgb,k);
+  vec3 c=mix(texture2D(a,q-m*t).rgb,texture2D(b,q+m*(1.-t)).rgb,k);
   // Soft edges, so the moving part melts into the still background.
   vec2 e=clamp(v/vec2(.025,.03),0.,1.)*clamp((1.-v)/vec2(.025,.05),0.,1.);
   gl_FragColor=vec4(c,1.)*e.x*e.y;
 }`;
 
-function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLTexture> | null {
+function glSurface(gl: WebGLRenderingContext, motion: Motion, middle: number): Surface<WebGLTexture> | null {
   const prog = gl.createProgram();
   for (const [type, src] of [[gl.VERTEX_SHADER, VERT], [gl.FRAGMENT_SHADER, FRAG]] as const) {
     const sh = gl.createShader(type)!;
@@ -60,6 +65,8 @@ function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLText
   gl.uniform1i(at("f"), 2);
   gl.uniform1f(at("scale"), motion.scale);
   gl.uniform2f(at("size"), ...motion.frame);
+  gl.uniform1f(at("middle"), middle);
+  const uZoom = at("zoom");
   const uT = at("t");
   const uTurn = at("turn");
   const uMixing = at("mixing");
@@ -87,11 +94,12 @@ function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLText
       if (!spare.has(w)) spare.set(w, []);
       spare.get(w)!.push(tex);
     },
-    draw(a, b, t, turn, rough) {
+    draw(a, b, t, turn, rough, zoom) {
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, a);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, b);
+      gl.uniform1f(uZoom, zoom);
       gl.uniform1f(uT, t);
       gl.uniform1f(uTurn, turn);
       gl.uniform1f(uMixing, rough ? 1 : 2.5);
@@ -101,18 +109,19 @@ function glSurface(gl: WebGLRenderingContext, motion: Motion): Surface<WebGLText
 }
 
 /** Without WebGL: a plain cross-fade. */
-function flatSurface(ctx: CanvasRenderingContext2D): Surface<ImageBitmap> {
+function flatSurface(ctx: CanvasRenderingContext2D, middle: number): Surface<ImageBitmap> {
   return {
     upload: (img) => img,
     free: (img) => img.close(),
-    draw(a, b, t) {
+    draw(a, b, t, _turn, _rough, zoom) {
       const { width: w, height: h } = ctx.canvas;
+      const box = [w * 0.5 * (1 - zoom), h * middle * (1 - zoom), w * zoom, h * zoom] as const;
       ctx.globalCompositeOperation = "source-over";
       ctx.clearRect(0, 0, w, h);
       ctx.globalAlpha = 1;
-      ctx.drawImage(a, 0, 0, w, h);
+      ctx.drawImage(a, ...box);
       ctx.globalAlpha = t;
-      ctx.drawImage(b, 0, 0, w, h);
+      ctx.drawImage(b, ...box);
       // The same soft edges as with WebGL
       ctx.globalAlpha = 1;
       ctx.globalCompositeOperation = "destination-in";
@@ -144,7 +153,8 @@ export const ROUGH_TURN = 1.3;
 /** Video frames followed by a small jump in the video itself. */
 export const JUMPS = new Set([127]);
 
-export type CakePlayer = { seek: (share: number) => void; stop: () => void };
+/** seek: how far the cake has turned (0–1) and how far the camera has moved in (1 = not at all). */
+export type CakePlayer = { seek: (share: number, zoom: number) => void; stop: () => void };
 /** "drawn": the first picture is on the canvas. "lost": the browser took the graphics memory back.
     "failed": this player can't work here (cake-turn.ts only). */
 export type CakeEvent = "drawn" | "lost" | "failed";
@@ -183,8 +193,7 @@ export async function readPack(url: string, signal: AbortSignal, list: (ids: num
   }
 }
 
-/** Plays public/intro/<scene> on the canvas. seek(0–1) sets how far the cake has turned.
-    Works on the page and in a worker (see cake-stage.ts), so nothing here may touch the document. */
+/** Plays public/intro/<scene> on the canvas. Works on the page and in a worker (see cake-stage.ts), so nothing here may touch the document. */
 export function playCake(
   target: HTMLCanvasElement | OffscreenCanvas,
   scene: string,
@@ -200,6 +209,7 @@ export function playCake(
   let alive = true;
   let raf = 0;
   let share = 0;
+  let zoomTo = 1;
   let wake = () => {};
   let clear = () => {};
 
@@ -227,7 +237,7 @@ export function playCake(
     canvas.height = size.h;
     const gl = canvas.getContext("webgl", { antialias: false, depth: false });
     const ctx = gl ? null : canvas.getContext("2d");
-    const surface = (gl ? glSurface(gl, motion) : ctx && flatSurface(ctx)) as Surface<unknown> | null;
+    const surface = (gl ? glSurface(gl, motion, MIDDLE[scene]) : ctx && flatSurface(ctx, MIDDLE[scene])) as Surface<unknown> | null;
     if (!surface) return;
     canvas.addEventListener("webglcontextlost", () => alive && tell("lost"), { signal });
 
@@ -248,6 +258,7 @@ export function playCake(
     /** Where the visitor already was when the page opened: the cake appears there instead of racing to it. */
     const from = share * total;
     let angle = from;
+    let zoom = zoomTo;
     let before = 0;
     let shown = "";
     let drawn = false;
@@ -334,7 +345,8 @@ export function playCake(
       // Ease towards the scroll position, which itself moves in small steps.
       const dt = before ? Math.min(50, now - before) : 16;
       angle += (target - angle) * (1 - Math.exp(-dt / 55));
-      const moving = Math.abs(target - angle) > 0.002 || speed > 1;
+      zoom = drawn && Math.abs(zoomTo - zoom) > 0.00002 ? zoom + (zoomTo - zoom) * (1 - Math.exp(-dt / 55)) : zoomTo;
+      const moving = Math.abs(target - angle) > 0.002 || speed > 1 || zoom !== zoomTo;
       if (Math.abs(target - angle) <= 0.002) angle = target;
       before = moving ? now : 0;
 
@@ -353,9 +365,9 @@ export function playCake(
         if (turn > MAX_TURN) t = Math.round(t);
         const A = ready.get(a)!;
         const B = ready.get(b)!;
-        const key = `${a} ${b} ${t.toFixed(4)} ${A.sharp} ${B.sharp}`;
+        const key = `${a} ${b} ${t.toFixed(4)} ${A.sharp} ${B.sharp} ${zoom.toFixed(5)}`;
         const rough = turn > ROUGH_TURN || JUMPS.has(ids[a]);
-        if (key !== shown) surface.draw(A.tex, B.tex, t, turn, rough);
+        if (key !== shown) surface.draw(A.tex, B.tex, t, turn, rough, zoom);
         shown = key;
         if (!drawn && Math.abs(angles[t < 0.5 ? a : b] - angle) < MAX_TURN) {
           drawn = true;
@@ -394,8 +406,9 @@ export function playCake(
   run().catch(() => {});
 
   return {
-    seek(s) {
+    seek(s, z) {
       share = s;
+      zoomTo = z;
       wake();
     },
     stop() {

@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScro
 import { useEffect, useRef, useState } from "react";
 import { Clock, Menu, Search, X, Home, Cake, Sparkles, Package, Palette, Store } from "lucide-react";
 import clsx from "clsx";
+import { HomeLink } from "@/components/home-link";
 import { InstagramIcon, WhatsAppIcon } from "@/components/icons";
 import { useBarColour, useDocked, useInFlavours, useIntro } from "@/lib/intro";
 import { useStore } from "@/lib/store";
@@ -110,7 +111,7 @@ function DockingLogo({ home, docked }: { home: boolean; docked: boolean }) {
   }, [docked, reduce]);
 
   return (
-    <Link ref={slot} href="/" aria-label="Bon Appétit home" className="relative shrink-0">
+    <HomeLink ref={slot} className="relative shrink-0">
       <div ref={mover} style={{ opacity: firstOpacity }} className="will-change-transform">
         <div ref={swinger}>
           <motion.div whileHover={{ rotate: -4, scale: 1.05 }} transition={{ type: "spring", stiffness: 300, damping: 12 }}>
@@ -118,7 +119,7 @@ function DockingLogo({ home, docked }: { home: boolean; docked: boolean }) {
           </motion.div>
         </div>
       </div>
-    </Link>
+    </HomeLink>
   );
 }
 
@@ -297,7 +298,9 @@ function MobileMenu({ open, onClose, pathname }: { open: boolean; onClose: () =>
           >
             <div className="bg-forest-900 px-5 pb-5 pt-5">
               <div className="flex items-start justify-between">
-                <Image src="/images/logo.png" alt="Bon Appétit" width={84} height={88} />
+                <HomeLink onClick={onClose}>
+                  <Image src="/images/logo.png" alt="Bon Appétit" width={84} height={88} />
+                </HomeLink>
                 <motion.button
                   whileTap={{ scale: 0.9, rotate: 90 }}
                   onClick={onClose}

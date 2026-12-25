@@ -1,6 +1,6 @@
 "use client";
 
-import { animate, motion, useMotionValue, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
+import { animate, easeInOut, motion, transform, useMotionValue, useReducedMotion, useScroll, useTransform, type MotionValue } from "motion/react";
 import { useEffect, useRef } from "react";
 import type { CakePlayer } from "@/lib/cake-player";
 import { mountCake } from "@/lib/cake-stage";
@@ -11,18 +11,24 @@ import { useIntro } from "@/lib/intro";
 const FRAME = { w: 1120, h: 920 };
 const TALL = "(max-aspect-ratio: 4/5)";
 
-/* Where things happen, as a share of the opening's scroll length (330vh).
-   The first section starts rising from the bottom at 0.7, while the cake still
-   turns, and its heading is readable from about 0.78: the screen is never empty. */
-const TURN_END = 0.84;
-const DOCK_AT = 0.64;
+/* Where things happen, in screens scrolled. The opening is LENGTH screens long (h-[200vh] below).
+   The first section starts rising from the bottom one screen before the end, while the cake still
+   turns, and its heading is readable soon after: the screen is never empty. */
+const LENGTH = 2;
+const screens = (n: number) => n / LENGTH;
+const TURN_END = screens(1.45);
+const DOCK_AT = screens(0.82);
 /** With the heading on screen, the cake goes out of focus: a fade to a softly, then a heavily
     blurred still (scripts/intro-soft.mjs). Blurring live is too much work for phones. */
-const SOFT = [0.78, 0.84];
-const BLUR = [0.825, 0.89];
+const SOFT = [screens(1.27), screens(1.47)];
+const BLUR = [screens(1.42), screens(1.64)];
 /** …and dims, so the text and cards that pass over it are easy to read. */
-const DIM = [0.79, 0.9];
+const DIM = [screens(1.31), screens(1.67)];
 const DIMMED = 0.28;
+/** The "Scroll" hint is gone after this. */
+const HINT_END = screens(0.16);
+/** The camera moves in a little over the whole opening, gently at both ends. */
+const zoomAt = transform([0, DIM[1]], [1, 1.05], { ease: easeInOut });
 
 /**
  * Full-screen cake on a turntable that turns with the scroll, then blurs away.
@@ -48,11 +54,10 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
   const sharpVisibility = useTransform(progress, (p) => (p >= SOFT[1] ? "hidden" : "visible"));
   const softVisibility = useTransform(progress, (p) => (p >= BLUR[1] ? "hidden" : "visible"));
   const cakeOpacity = useTransform(progress, DIM, [1, DIMMED]);
-  // No zoom while the cake turns: the browser snaps the moving picture to whole pixels, so it would hop.
-  const scale = useTransform(progress, [SOFT[0], DIM[1]], [1, 1.06]);
-  const hint = useTransform(progress, [0, 0.05], [1, 0]);
+  const scale = useTransform(progress, zoomAt);
+  const hint = useTransform(progress, [0, HINT_END], [1, 0]);
   // Taken out altogether once gone: an endless animation costs every frame even while it is invisible.
-  const hintDisplay = useTransform(progress, (p) => (p >= 0.05 ? "none" : "flex"));
+  const hintDisplay = useTransform(progress, (p) => (p >= HINT_END ? "none" : "flex"));
 
   // Scroll → progress and nav bar
   useEffect(() => {
@@ -102,7 +107,8 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
       if (cake.current) player = mountCake(cake.current, name, FRAME, !!conn?.saveData);
       seek();
     };
-    const seek = () => player?.seek(Math.min(1, progress.get() / TURN_END));
+    // Not scale.get(): that one is only updated after this runs, so the cake would be a step behind.
+    const seek = () => player?.seek(Math.min(1, progress.get() / TURN_END), zoomAt(progress.get()));
 
     start();
     const off = progress.on("change", seek);
@@ -116,7 +122,7 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
 
   const skip = () => {
     const run = animate(window.scrollY, end.current, {
-      duration: 4,
+      duration: 2.6,
       ease: (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2),
       onUpdate: (y) => window.scrollTo(0, y),
     });
@@ -145,11 +151,12 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
           </picture>
         </div>
         <motion.div
-          className="absolute inset-0 will-change-transform"
-          style={reduce ? undefined : { scale, opacity: cakeOpacity }}
+          className="absolute inset-0 will-change-[opacity]"
+          style={reduce ? undefined : { opacity: cakeOpacity }}
         >
-          <motion.div className="intro-scene" style={reduce ? undefined : { visibility: sharpVisibility }}>
-            <picture>
+          <motion.div className="absolute inset-0" style={reduce ? undefined : { visibility: sharpVisibility }}>
+            <motion.div className="absolute inset-0 will-change-transform" style={reduce ? undefined : { scale }}>
+            <picture className="intro-scene">
               <source media={TALL} srcSet="/intro/tall/start.webp" />
               <img
                 src="/intro/wide/bg.webp"
@@ -158,10 +165,17 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
                 className="absolute inset-0 size-full"
               />
             </picture>
-            <div ref={cake} aria-hidden className="contents" />
+            </motion.div>
+            {/* Not zoomed along: the players draw the zoom themselves (cake-player.ts) */}
+            <div className="intro-scene">
+              <div ref={cake} aria-hidden className="contents" />
+            </div>
           </motion.div>
-          <Still file="soft" opacity={soft} visibility={softVisibility} />
-          <Still file="blur" opacity={blur} />
+          {/* The zoom is all but done when these fade in, so they simply have its final size: less work in a flick */}
+          <div className="absolute inset-0 scale-[1.047]">
+            <Still file="soft" opacity={soft} visibility={softVisibility} />
+            <Still file="blur" opacity={blur} />
+          </div>
         </motion.div>
         <motion.div aria-hidden className="absolute inset-0 bg-forest-800 motion-reduce:hidden" style={{ opacity: blend }} />
 
@@ -179,7 +193,7 @@ export function CakeIntro({ children }: { children: React.ReactNode }) {
       </div>
 
       <h1 className="sr-only">Bon Appétit: home-baked cakes and brownies</h1>
-      <div ref={runway} aria-hidden className="pointer-events-none h-[330vh] motion-reduce:h-0" />
+      <div ref={runway} aria-hidden className="pointer-events-none h-[200vh] motion-reduce:h-0" />
       <div ref={section} className="relative motion-reduce:bg-forest-800">{children}</div>
     </div>
   );

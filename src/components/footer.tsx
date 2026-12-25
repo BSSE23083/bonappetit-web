@@ -1,5 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
+import { HomeLink } from "./home-link";
 import { InstagramIcon, WhatsAppIcon } from "./icons";
 import { Wave, C } from "./wave";
 import { whatsappHref } from "@/lib/data";
@@ -19,7 +20,9 @@ export async function Footer({ waveFrom = C.cream50 }: { waveFrom?: string }) {
       <div className="bg-forest-900 text-cream-50">
         <div className="mx-auto grid max-w-[1200px] gap-10 px-5 pb-10 pt-12 md:grid-cols-[1.4fr_1fr_1fr_1fr] md:px-6 md:pt-16">
           <div className="flex flex-col items-center gap-4 text-center md:items-start md:text-left">
-            <Image src="/images/logo.png" alt="Bon Appétit" width={120} height={126} />
+            <HomeLink>
+              <Image src="/images/logo.png" alt="Bon Appétit" width={120} height={126} />
+            </HomeLink>
             <p className="max-w-[320px] text-[15px] text-forest-100">Home-baked cakes and brownies, made to order in small batches.</p>
             <div className="flex gap-2.5">
               <a href={wa} target="_blank" rel="noreferrer" className="inline-flex h-11 items-center gap-2 rounded-full border-[1.5px] border-cream-100 px-4 text-[14px] font-semibold transition-colors hover:bg-cream-50 hover:text-forest-900">

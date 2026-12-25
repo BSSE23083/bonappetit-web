@@ -23,6 +23,7 @@ type Way = "turn" | "worker" | "page";
     The canvas stays invisible until its first picture is drawn, so an empty box never shows. */
 export function mountCake(host: HTMLElement, scene: string, size: { w: number; h: number }, saveData: boolean): CakePlayer {
   let share = 0;
+  let zoom = 1;
   let worker: Worker | undefined;
   let player: CakePlayer | undefined;
   let restarts = 0;
@@ -30,7 +31,6 @@ export function mountCake(host: HTMLElement, scene: string, size: { w: number; h
 
   const canvas = () => {
     const el = document.createElement("canvas");
-    // Placed directly in the scene: inside another box it would jump a pixel now and then as the scene zooms.
     el.className = "intro-cake";
     host.replaceChildren(el);
     return el;
@@ -56,7 +56,7 @@ export function mountCake(host: HTMLElement, scene: string, size: { w: number; h
     if (way === "turn") {
       const memory = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8;
       player = turnCake(el, scene, size.w, saveData || memory < 4 || restarts > 0, on);
-      player.seek(share);
+      player.seek(share, zoom);
     } else if (way === "worker") {
       try {
         worker = new Worker(new URL("./cake-worker.ts", import.meta.url), { type: "module" });
@@ -64,24 +64,25 @@ export function mountCake(host: HTMLElement, scene: string, size: { w: number; h
         worker.onmessage = ({ data }: MessageEvent<CakeEvent>) => on(data);
         const off = el.transferControlToOffscreen();
         const msg: CakeStart = { canvas: off, scene, size, saveData, origin: location.origin };
-        worker.postMessage(share);
+        worker.postMessage([share, zoom]);
         worker.postMessage(msg, [off]);
       } catch {
         start("page");
       }
     } else {
       player = playCake(el, scene, size, saveData, location.origin, on);
-      player.seek(share);
+      player.seek(share, zoom);
     }
   };
   start(scene === "tall" && canTurn() ? "turn" : canUseWorker() ? "worker" : "page");
 
   return {
-    seek(s) {
-      if (s === share) return;
+    seek(s, z) {
+      if (s === share && z === zoom) return;
       share = s;
-      if (worker) worker.postMessage(s);
-      else player?.seek(s);
+      zoom = z;
+      if (worker) worker.postMessage([s, z]);
+      else player?.seek(s, z);
     },
     stop() {
       gone.abort();
